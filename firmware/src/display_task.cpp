@@ -22,6 +22,9 @@
 #include "games/car_avoidance/car_avoidance.h"
 #include "nav_screen.h"
 #include "home_relay.h"
+#include "servo_motion.h"
+#include "reactions.h"
+#include "auto_reactions.h"
 
 #include "gif_types.h"
 #include "sys_scx.h"
@@ -690,6 +693,8 @@ void displayTask(void *param) {
                             noTone(getPinBuzzer());
                             rtttl::begin(getPinBuzzer(), POKE_MELODY);
                         }
+                        autoReactionsInteraction();
+                        if (!autoReactionsQuiet()) servoPlay(SERVO_WIGGLE);
                         enterState(POKE_DISPLAY);
                     }
                     break;
@@ -708,6 +713,8 @@ void displayTask(void *param) {
                             noTone(getPinBuzzer());
                             rtttl::begin(getPinBuzzer(), POKE_MELODY);
                         }
+                        autoReactionsInteraction();
+                        if (!autoReactionsQuiet()) servoPlay(SERVO_WIGGLE);
                         enterState(POKE_DISPLAY);
                     } else {
                         if (netEvt.senderBmp) { free(netEvt.senderBmp); netEvt.senderBmp = nullptr; }
@@ -797,12 +804,17 @@ void displayTask(void *param) {
                         enterState(GIF_PLAYBACK);
                     }
                     break;
+
+                case NetworkEvent::REACTION:
+                    reactionApplyRequested(netEvt.text);
+                    break;
             }
         }
 
         // --- Check for gesture events ---
         GestureEvent gesture;
         if (xQueueReceive(gestureQueue, &gesture, 0) == pdTRUE) {
+            autoReactionsInteraction();
             // Publish to MQTT only when not in game; never publish touch_down/touch_up (low-level press/release)
             if (!isGameDisplayState(_state) &&
                 gesture.type != TOUCH_DOWN && gesture.type != TOUCH_UP)
@@ -817,11 +829,12 @@ void displayTask(void *param) {
                 case GIF_PLAYBACK:
                     switch (gesture.type) {
                         case TOUCH_DOWN:
-                            // Immediate audio feedback on touch
+                            // Immediate audio and head feedback on touch
                             if (getBuzzerVolume() > 0) {
                                 noTone(getPinBuzzer());
                                 rtttl::begin(getPinBuzzer(), TOUCH_MELODY);
                             }
+                            servoPlay(SERVO_PERK);
                             break;
                         case SINGLE_TAP: {
                             String next = gifPlayerNextSequential();
@@ -1235,6 +1248,10 @@ void displayTask(void *param) {
             }
         }
 
+        // --- Automatic reactions ---
+        reactionsTick(millis());
+        autoReactionsTick(millis());
+
         // --- State-specific tick logic ---
         // Recalculate timing (gesture handlers may have updated _stateEntryMs)
         now = millis();
@@ -1477,6 +1494,7 @@ void displayTask(void *param) {
                         noTone(getPinBuzzer());
                         rtttl::begin(getPinBuzzer(), TIMER_MELODY);
                         _timerAlarmStarted = true;
+                        servoPlay(SERVO_SHAKE);
                         showText("[ Timer Done! ]", "", "Time's up!", "TAP to dismiss");
                     } else {
                         timerUiDrawRunning(timerUiGetRemainSec(), true);

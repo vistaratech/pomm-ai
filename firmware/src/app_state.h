@@ -75,7 +75,8 @@ struct GestureEvent {
         WS_STATUS,
         MQTT_COMMAND,
         CAM_START,
-        CAM_STOP
+        CAM_STOP,
+        REACTION        // text = reaction name
     } kind;
 
     // Event-specific data

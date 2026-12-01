@@ -44,6 +44,9 @@ static unsigned long _gifStartMs    = 0;
 static uint8_t       _loopCount     = 0;
 static uint8_t       _loopsPerGif   = 0;   // 0 = disabled
 
+// --- Face-change notification ---
+static void        (*_faceCallback)(const String &) = nullptr;
+
 // --- Idle animation (PROGMEM, played between GIFs) ---
 static const AnimatedGIF *_idleAnim        = nullptr;
 static bool               _idlePlaying     = false;
@@ -106,6 +109,7 @@ static bool _openFile(const String &filename) {
   _currentFile  = filename;
   _gifStartMs   = millis();
   _playing      = true;
+  if (_faceCallback) _faceCallback(_currentFile);
   return true;
 }
 
@@ -291,6 +295,10 @@ String gifPlayerNextShuffle() {
   }
 
   return _shuffleBag[_shufflePos++];
+}
+
+void gifPlayerSetFaceCallback(void (*callback)(const String &filename)) {
+  _faceCallback = callback;
 }
 
 void gifPlayerSetAutoAdvance(uint8_t loopsPerGif) {

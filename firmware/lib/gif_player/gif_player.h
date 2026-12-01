@@ -47,6 +47,10 @@ String gifPlayerNextSequential();
 // Pass an empty string to stop playback.
 void gifPlayerSetFile(const String &filename);
 
+// Called from the display task each time a face starts playing, whatever
+// triggered it.  Keep the callback short.  Pass nullptr to disable.
+void gifPlayerSetFaceCallback(void (*callback)(const String &filename));
+
 // Return the filename currently being played (empty if idle).
 String gifPlayerGetCurrentFile();
 

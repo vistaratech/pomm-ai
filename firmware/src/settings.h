@@ -16,6 +16,11 @@ void loadSettings();
 // Persist current RAM settings to NVS.
 void saveSettings();
 
+// Store a module's own settings struct. Load returns false (data untouched)
+// when nothing of exactly that size has been saved.
+bool settingsLoadBlob(const char *key, void *data, size_t len);
+void settingsSaveBlob(const char *key, const void *data, size_t len);
+
 // --- Device identity ---
 String getDeviceId();
 String getDeviceName();

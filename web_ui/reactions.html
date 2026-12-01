@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>PommAI Reactions</title>
+<style>
+:root{
+  --bg:#0e0e0e;--card:#181818;--raised:#242424;--hover:#2e2e2e;--line:#333;
+  --text:#fff;--soft:#d6d6d6;--muted:#9a9a9a;
+  --accent:#ff6a00;--accent-text:#ff8833;--on-accent:#1a0a00;
+  --good:#4caf50;--bad:#ff6b5e;
+  --shell:#c9ccd1;--shell-side:#8f949c;--base:#4a4e55;--base-top:#5d626b;
+}
+@media (prefers-color-scheme:light){
+  :root{
+    --bg:#f0f0f0;--card:#fff;--raised:#eee;--hover:#e2e2e2;--line:#d0d0d0;
+    --text:#1a1a1a;--soft:#333;--muted:#666;
+    --accent:#ea580c;--accent-text:#b23c06;--on-accent:#fff;
+    --good:#2e7d32;--bad:#c62828;
+    --shell:#dfe2e6;--shell-side:#b3b8bf;--base:#6a6f78;--base-top:#7f858f;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.45;
+  padding:20px max(16px,env(safe-area-inset-right)) 48px max(16px,env(safe-area-inset-left));
+}
+.wrap{max-width:1000px;margin:0 auto;display:grid;gap:16px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:1.35rem;letter-spacing:-.01em}
+h1 b{color:var(--accent-text)}
+h1 span{color:var(--muted);font-weight:500}
+h2{font-size:.95rem;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.cols{display:grid;gap:16px}
+@media (min-width:820px){.cols{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+.stack{display:grid;gap:16px}
+fieldset{border:0;min-width:0}
+fieldset:disabled{opacity:.45}
+
+button,select{font:inherit;color:inherit}
+button{cursor:pointer;border:1px solid var(--line);background:var(--raised);border-radius:9px;padding:9px 14px;min-height:42px}
+button:hover:not(:disabled){background:var(--hover);border-color:var(--accent)}
+button:disabled{cursor:not-allowed}
+:not(fieldset:disabled *)>button:disabled,fieldset:not(:disabled)>button:disabled{opacity:.5}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
+button.main:hover:not(:disabled){filter:brightness(1.08)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+select{background:var(--raised);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;max-width:100%}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.note{color:var(--muted);font-size:.85rem}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;padding:6px 13px;font-size:.85rem;color:var(--soft);background:var(--card)}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.pill.on i{background:var(--good)}
+
+/* robot */
+.stage{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center}
+@media (max-width:420px){.stage{grid-template-columns:1fr;justify-items:center;text-align:center}}
+.bot{width:150px;height:158px;position:relative;perspective:520px}
+.head{position:absolute;left:24px;top:4px;width:102px;height:96px;transform-style:preserve-3d;transition:transform .25s ease-out;z-index:2}
+.head .side{position:absolute;inset:0;border-radius:16px;background:var(--shell-side);transform:translateZ(-22px)}
+.head .shell{position:absolute;inset:0;border-radius:16px;background:var(--shell)}
+.head .front{position:absolute;inset:4px;border-radius:13px;background:#111;transform:translateZ(6px);display:grid;place-items:center}
+.head svg{width:74px;height:37px;background:#000;border-radius:4px;border:1px solid #2b2b2b}
+.neck{position:absolute;left:42px;top:98px;width:66px;height:12px;background:var(--shell-side);border-radius:0 0 8px 8px}
+.disc{position:absolute;left:28px;top:106px;width:94px;height:20px;border-radius:50%;background:var(--base-top)}
+.foot{position:absolute;left:10px;top:118px;width:130px;height:36px;background:var(--base);clip-path:polygon(10% 0,90% 0,100% 30%,100% 78%,90% 100%,10% 100%,0 78%,0 30%)}
+.now b{display:block;font-size:1.15rem}
+
+/* reactions */
+.group+.group{margin-top:14px}
+.group h3{font-size:.78rem;color:var(--muted);font-weight:600;margin-bottom:7px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(94px,1fr));gap:8px}
+.grid button{display:grid;justify-items:center;gap:2px;padding:9px 4px;font-size:.84rem}
+.grid button span{font-size:1.35rem;line-height:1.2}
+.grid button.sent{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+
+/* switches */
+.switch{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding:9px 0;cursor:pointer}
+.switch+.switch,.row+.switch{border-top:1px solid var(--line)}
+#lonelyRow{padding-bottom:10px}
+.switch small{display:block;color:var(--muted);font-size:.82rem}
+.switch input{appearance:none;-webkit-appearance:none;flex:none;width:44px;height:25px;border-radius:99px;background:var(--hover);border:1px solid var(--line);position:relative;cursor:pointer;margin-top:1px}
+.switch input::after{content:'';position:absolute;left:2px;top:2px;width:19px;height:19px;border-radius:50%;background:var(--muted);transition:transform .15s}
+.switch input:checked{background:var(--accent);border-color:var(--accent)}
+.switch input:checked::after{transform:translateX(19px);background:#fff}
+.field{padding:12px 0 4px;border-top:1px solid var(--line)}
+.field>label,.field>.label{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}
+.field output{color:var(--accent-text);font-weight:600}
+.styles{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media (max-width:420px){.styles{grid-template-columns:1fr 1fr}}
+.styles button{padding:8px 2px;font-size:.86rem}
+.styles button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
+.ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.78rem}
+.log{list-style:none;font-size:.86rem;max-height:190px;overflow:auto}
+.log li{display:flex;gap:10px;padding:5px 0;border-top:1px solid var(--line)}
+.log li:first-child{border-top:0}
+.log time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.9rem;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><b>Pomm</b>AI <span>Reactions</span></h1>
+    <div class="row">
+      <span class="pill" id="state" role="status"><i></i><span>Not connected</span></span>
+      <button id="disconnect" type="button" hidden>Disconnect</button>
+    </div>
+  </header>
+
+  <section class="card" id="connect" hidden>
+    <h2>Connect to your robot</h2>
+    <div class="row">
+      <button class="main" id="btnBle" type="button">Bluetooth</button>
+      <button id="btnUsb" type="button">USB cable</button>
+      <button id="btnDemo" type="button">Try without a robot</button>
+    </div>
+    <p class="note" style="margin-top:10px" id="connectNote"></p>
+  </section>
+
+  <div class="cols">
+    <div class="stack">
+      <section class="card">
+        <div class="stage">
+          <div class="bot" aria-hidden="true">
+            <div class="foot"></div><div class="disc"></div><div class="neck"></div>
+            <div class="head" id="head">
+              <div class="side"></div><div class="shell"></div>
+              <div class="front"><svg viewBox="0 0 128 64" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" id="eyes"></svg></div>
+            </div>
+          </div>
+          <div class="now" aria-live="polite">
+            <span class="note">Last reaction</span>
+            <b id="lastName">None yet</b>
+            <span class="note" id="lastWhy"></span>
+          </div>
+        </div>
+      </section>
+
+      <fieldset class="card" data-live disabled>
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <h2 style="margin:0">Make it react</h2>
+          <button type="button" id="btnRandom">🎲 Surprise me</button>
+        </div>
+        <div id="reactions"></div>
+      </fieldset>
+    </div>
+
+    <div class="stack">
+      <fieldset class="card" data-live disabled>
+        <h2>Automatic reactions</h2>
+        <label class="switch"><span>React without being touched</span><input type="checkbox" role="switch" data-key="on"></label>
+
+        <div class="field">
+          <div class="label"><span id="lblStyle">Personality</span></div>
+          <div class="styles" id="styles" role="group" aria-labelledby="lblStyle"></div>
+        </div>
+        <div class="field">
+          <label for="gap"><span>How often</span><output id="gapOut"></output></label>
+          <input type="range" id="gap" min="0" step="1">
+          <div class="ends"><span>Often</span><span>Rarely</span></div>
+        </div>
+
+        <div class="field" style="padding-bottom:0"><div class="label"><span>What sets it off</span></div></div>
+        <div id="triggers"></div>
+
+        <label class="switch" style="border-top:1px solid var(--line)"><span>Sounds<small>For automatic reactions. Ones you pick always make theirs.</small></span><input type="checkbox" role="switch" data-key="snd"></label>
+        <label class="switch"><span>Quiet hours<small id="quietNote">No automatic movement or sound</small></span><input type="checkbox" role="switch" data-key="q"></label>
+        <div class="row" id="quietRow" style="padding-top:4px">
+          <label class="note" for="qs">From</label><select id="qs"></select>
+          <label class="note" for="qe">to</label><select id="qe"></select>
+        </div>
+      </fieldset>
+
+      <fieldset class="card" data-live disabled>
+        <h2>Head</h2>
+        <label class="switch"><span>Head movement<small>When off, the servo stays still</small></span><input type="checkbox" role="switch" data-key="mov"></label>
+        <div class="field">
+          <label for="pan"><span>Turn to</span><output id="panOut">0°</output></label>
+          <input type="range" id="pan" min="-60" max="60" step="1" value="0">
+        </div>
+        <button type="button" id="center" style="margin-top:8px">Face forward</button>
+        <p class="note" id="servoNote" style="margin-top:10px" hidden>The servo is not available. Its pin may be in use by something else.</p>
+      </fieldset>
+
+      <section class="card">
+        <h2>Activity</h2>
+        <ul class="log" id="log"><li class="note">Reactions will appear here.</li></ul>
+      </section>
+    </div>
+  </div>
+</div>
+<div id="toast" role="alert"></div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+// ---------------------------------------------------------------- content
+const GROUPS = ['Cheerful', 'Playful', 'Curious', 'Upset', 'Sleepy', 'Characters', 'More'];
+// name: [emoji, label, group, eyes]
+const INFO = {
+  hello:['👋','Hello',0,'happy'], wave:['🙋','Wave',0,'happy'], happy:['😊','Happy',0,'happy'],
+  excited:['🤩','Excited',0,'wide'], laugh:['😂','Laugh',0,'happy'], love:['😍','Love',0,'heart'],
+  starry:['✨','Starry',0,'wide'], cute:['🥰','Cute',0,'happy'], yes:['👍','Yes',0,'plain'],
+  heartbeat:['💓','Heartbeat',0,'heart'],
+  shy:['☺️','Shy',1,'happy'], cool:['😎','Cool',1,'flat'], wink:['😉','Wink',1,'wink'],
+  dance:['🕺','Dance',1,'happy'], pingpong:['🏓','Ping pong',1,'plain'], smug:['😏','Smug',1,'flat'],
+  peek:['🫣','Peek',2,'wink'], thinking:['🤔','Thinking',2,'plain'], confused:['😕','Confused',2,'odd'],
+  suspicious:['🧐','Suspicious',2,'flat'], scan:['📡','Scan',2,'plain'], shocked:['😱','Shocked',2,'wide'],
+  sad:['😢','Sad',3,'sad'], cry:['😭','Cry',3,'sad'], pout:['😤','Pout',3,'angry'],
+  angry:['😠','Angry',3,'angry'], no:['🙅','No',3,'angry'], eyeroll:['🙄','Eye roll',3,'flat'],
+  dizzy:['😵','Dizzy',4,'odd'], sleepy:['😴','Sleepy',4,'shut'], yawn:['🥱','Yawn',4,'shut'],
+  cat:['🐱','Cat',5,'plain'], bee:['🐝','Bee',5,'plain'], ghost:['👻','Ghost',5,'wide'],
+  rocket:['🚀','Rocket',5,'wide'], fire:['🔥','Fire',5,'angry'], glitch:['👾','Glitch',5,'odd'],
+};
+const info = n => INFO[n] || ['🤖', n.charAt(0).toUpperCase() + n.slice(1), 6, 'plain'];
+
+const EYES = {
+  plain:'<path d="M38 32h.1M90 32h.1" stroke-width="20"/>',
+  happy:'<path d="M26 36q12-18 24 0M78 36q12-18 24 0"/>',
+  sad:'<path d="M27 26l22 8M101 26l-22 8M38 44h.1M90 44h.1"/>',
+  angry:'<path d="M27 22l22 10M101 22l-22 10M40 40h.1M88 40h.1" stroke-width="9"/>',
+  wide:'<circle cx="38" cy="32" r="14"/><circle cx="90" cy="32" r="14"/>',
+  flat:'<path d="M26 32h24M78 32h24"/>',
+  shut:'<path d="M26 34q12 10 24 0M78 34q12 10 24 0"/>',
+  wink:'<path d="M26 33q12 8 24 0"/><path d="M90 32h.1" stroke-width="20"/>',
+  odd:'<circle cx="38" cy="32" r="14"/><path d="M78 34h24"/>',
+  heart:'<path d="M38 44l-12-12a7 7 0 0 1 12-8 7 7 0 0 1 12 8zM90 44l-12-12a7 7 0 0 1 12-8 7 7 0 0 1 12 8z" fill="#fff" stroke-width="2"/>',
+};
+const WHY = {
+  you:'You asked', mood:'Just felt like it', startup:'Woke up', phone:'Phone connected or left',
+  wifi:'Wi-Fi changed', home:'Smart home switched', lonely:'Lonely', 'missed you':'Missed you',
+  hour:'New hour', morning:'Good morning', lunch:'Lunch time', evening:'Good evening',
+  night:'Getting late', bedtime:'Bedtime',
+};
+const STYLES = ['Calm', 'Balanced', 'Playful', 'Grumpy'];
+const TRIGGERS = [
+  [1, 'Random moods', 'Picks one to suit its personality'],
+  [2, 'Little glances', 'Small head movements in between'],
+  [4, 'Time of day', 'Greetings and an hourly nod'],
+  [8, 'Being alone', 'Sulks when ignored, cheers up when you return'],
+  [16, 'Connections', 'Startup, phone and Wi-Fi changes'],
+  [32, 'Smart home', 'When a relay switches'],
+];
+const GAPS = [15, 30, 45, 60, 90, 120, 180, 300, 600, 900, 1800];
+const LONELY = [1, 2, 5, 10, 20, 30, 60, 120, 240];
+const ERRORS = {
+  BUSY:'The robot is showing a game, timer or menu. Try again when its face is back.',
+  NO_REACTION:'This robot does not know that reaction.',
+  SERVO_OFF:'Head movement is off, or the servo is not available.',
+  COMMAND:'The robot did not understand. Its firmware may be older than this page.',
+  AUTO_JSON:'The robot could not read that setting.',
+};
+
+// ---------------------------------------------------------------- links
+// Every link has: label, command(text) -> reply, close(). Events go to onEvent.
+class HttpLink {
+  label = 'Wi-Fi';
+  async command(c) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 5000);
+    try {
+      const r = await fetch('/api/reactions?c=' + encodeURIComponent(c), { method:'POST', signal:ctl.signal });
+      const text = (await r.text()).trim();
+      if (!r.ok && !text.startsWith('ERR:')) throw new Error('HTTP ' + r.status);
+      return text;
+    } finally { clearTimeout(timer); }
+  }
+  close() {}
+}
+
+// Bluetooth and USB: text lines both ways, one command at a time.
+class LineLink {
+  buffer = ''; queue = Promise.resolve(); waiting = null; closed = false;
+  command(c) {
+    const run = this.queue.then(() => this.exchange(c));
+    this.queue = run.catch(() => {});
+    return run;
+  }
+  exchange(c) {
+    if (this.closed) return Promise.reject(new Error('Disconnected'));
+    const expect = c === 'REACT:LIST' ? /^(REACTIONS:|ERR:)/
+      : c.startsWith('REACT:') ? /^(OK:REACT:|ERR:)/
+      : c.startsWith('SERVO:') ? /^(OK:SERVO:|ERR:)/ : /^(AUTO:\{|ERR:)/;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.waiting = null; reject(new Error('No reply from the robot')); }, 4000);
+      this.waiting = { expect, done: v => { clearTimeout(timer); this.waiting = null; resolve(v); },
+                       fail: e => { clearTimeout(timer); this.waiting = null; reject(e); } };
+      this.write(c).catch(e => this.waiting && this.waiting.fail(e));
+    });
+  }
+  receive(text) {
+    this.buffer += text;
+    const lines = this.buffer.split('\n');
+    this.buffer = lines.pop();
+    lines.forEach(l => this.line(l.trim()));
+    // Some older messages have no newline: take what is left after a pause.
+    clearTimeout(this.flush);
+    if (this.buffer) this.flush = setTimeout(() => { const l = this.buffer.trim(); this.buffer = ''; this.line(l); }, 400);
+  }
+  line(l) {
+    if (l.startsWith('EVENT:REACT:')) {
+      const [name, why] = l.slice(12).split(':');
+      onEvent(name, why);
+    } else if (this.waiting && this.waiting.expect.test(l)) this.waiting.done(l);
+  }
+  lost() {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.waiting) this.waiting.fail(new Error('Disconnected'));
+    onLost(this);
+  }
+}
+
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+class BleLink extends LineLink {
+  label = 'Bluetooth';
+  static async open() {
+    const device = await navigator.bluetooth.requestDevice({
+      filters:[{ services:[NUS] }, { namePrefix:'YUYK' }, { namePrefix:'Pomm' }], optionalServices:[NUS] });
+    const link = new BleLink();
+    link.device = device;
+    device.addEventListener('gattserverdisconnected', () => link.lost());
+    const service = await (await device.gatt.connect()).getPrimaryService(NUS);
+    link.rx = await service.getCharacteristic(NUS.replace('0001', '0002'));
+    const tx = await service.getCharacteristic(NUS.replace('0001', '0003'));
+    const decoder = new TextDecoder();
+    tx.addEventListener('characteristicvaluechanged', e => link.receive(decoder.decode(e.target.value, { stream:true })));
+    await tx.startNotifications();
+    return link;
+  }
+  async write(c) {
+    const data = new TextEncoder().encode(c);
+    if (this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(data);
+    else await this.rx.writeValue(data);
+  }
+  close() { this.closed = true; if (this.device.gatt.connected) this.device.gatt.disconnect(); }
+}
+
+class UsbLink extends LineLink {
+  label = 'USB';
+  static async open() {
+    const link = new UsbLink();
+    link.port = await navigator.serial.requestPort();
+    await link.port.open({ baudRate:115200 });
+    link.read();
+    return link;
+  }
+  async read() {
+    const decoder = new TextDecoder();
+    try {
+      this.reader = this.port.readable.getReader();
+      for (;;) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        this.receive(decoder.decode(value, { stream:true }));
+      }
+    } catch (e) { /* unplugged */ }
+    this.lost();
+  }
+  async write(c) {
+    const w = this.port.writable.getWriter();
+    try { await w.write(new TextEncoder().encode(c + '\n')); } finally { w.releaseLock(); }
+  }
+  async close() {
+    this.closed = true;
+    try { await this.reader.cancel(); this.reader.releaseLock(); await this.port.close(); } catch (e) {}
+  }
+}
+
+// Stands in for the robot so that the page can be explored without one.
+class DemoLink {
+  label = 'Demo';
+  s = { on:1, snd:0, mov:1, trg:63, sty:1, gap:90, lon:10, q:1, qs:23, qe:7, qnow:0, srv:1, lim:60 };
+  async command(c) {
+    await new Promise(r => setTimeout(r, 60));
+    if (c === 'REACT:LIST') return 'REACTIONS:' + Object.keys(INFO).join(',');
+    if (c.startsWith('REACT:')) {
+      let name = c.slice(6).toLowerCase();
+      const all = Object.keys(INFO);
+      if (name === 'random') name = all[Math.floor(Math.random() * all.length)];
+      setTimeout(() => { if (link === this) onEvent(name, 'you'); }, 120);
+      return 'OK:REACT:' + name;
+    }
+    if (c.startsWith('SERVO:')) {
+      if (!this.s.mov) return 'ERR:SERVO_OFF';
+      return 'OK:SERVO:' + (parseInt(c.slice(6), 10) || 0);
+    }
+    if (c.startsWith('AUTO:SET:')) {
+      Object.assign(this.s, JSON.parse(c.slice(9)));
+      this.s.srv = this.s.mov;
+    }
+    return 'AUTO:' + JSON.stringify(this.s);
+  }
+  close() {}
+}
+
+// ---------------------------------------------------------------- app state
+let link = null, pollTimer = 0, holdUntil = 0, shownLast = '';
+let settings = {};
+
+async function send(c) {
+  if (!link) throw new Error('Not connected');
+  const reply = await link.command(c);
+  if (reply.startsWith('ERR:')) throw new Error(ERRORS[reply.split(':')[1]] || reply);
+  return reply;
+}
+const attempt = p => p.catch(e => toast(e.message));
+
+async function attach(newLink) {
+  link = newLink;
+  try {
+    const names = (await send('REACT:LIST')).slice(10).split(',').filter(Boolean);
+    drawReactions(names);
+    applyReply(await send('AUTO:GET'), true);
+  } catch (e) {
+    link = null;
+    newLink.close();
+    throw e;
+  }
+  setConnected(true);
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => {
+    if (!document.hidden && link) link.command('AUTO:GET').then(r => applyReply(r), () => { if (link instanceof HttpLink) onMissed(); });
+  }, link instanceof HttpLink ? 4000 : 15000);
+}
+
+let missed = 0;
+function onMissed() { if (++missed >= 3) { missed = 0; onLost(link); } }
+
+function onLost(which) {
+  if (which !== link) return;
+  detach();
+  toast('Lost the connection to the robot');
+}
+
+function detach() {
+  clearInterval(pollTimer);
+  const old = link;
+  link = null;
+  if (old) old.close();
+  setConnected(false);
+}
+
+function setConnected(on) {
+  document.querySelectorAll('[data-live]').forEach(f => f.disabled = !on);
+  $('state').classList.toggle('on', on);
+  $('state').lastElementChild.textContent = !on ? 'Not connected' : link instanceof DemoLink ? 'Demo, no robot' : 'Connected by ' + link.label;
+  $('connect').hidden = on;
+  $('disconnect').hidden = !on;
+}
+
+// ---------------------------------------------------------------- settings
+function applyReply(reply, force) {
+  if (!reply.startsWith('AUTO:{')) return;
+  missed = 0;
+  const s = JSON.parse(reply.slice(5));
+  if (s.last) {
+    const at = Date.now() - s.ago * 1000;
+    const key = s.last + '|' + s.why;
+    if (force) {
+      showLast(s.last, s.why, s.ago);
+      lastEventAt = at;
+    } else if (link instanceof HttpLink &&
+               (at - lastEventAt > 2500 || (key !== shownLast && at > lastEventAt - 1500))) {
+      onEvent(s.last, s.why);   // there are no events over Wi-Fi, so spot new ones here
+      lastEventAt = at;
+    }
+    shownLast = key;
+  }
+  if (!force && Date.now() < holdUntil) return;   // do not fight the user's hands
+  settings = s;
+  drawSettings();
+}
+
+let pendingChange = {}, saveTimer = 0;
+function change(patch) {
+  Object.assign(settings, patch);
+  Object.assign(pendingChange, patch);
+  holdUntil = Date.now() + 2500;
+  drawSettings();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    const body = JSON.stringify(pendingChange);
+    pendingChange = {};
+    attempt(send('AUTO:SET:' + body).then(r => applyReply(r)));
+  }, 300);
+}
+
+const nearest = (list, v) => list.reduce((b, x, i) => Math.abs(x - v) < Math.abs(list[b] - v) ? i : b, 0);
+const spell = sec => sec < 60 ? sec + ' seconds' : sec === 60 ? '1 minute' : (sec / 60) + ' minutes';
+const hourName = h => (h % 12 || 12) + (h < 12 ? ' am' : ' pm');
+
+function drawSettings() {
+  document.querySelectorAll('[data-key]').forEach(i => i.checked = !!settings[i.dataset.key]);
+  document.querySelectorAll('[data-bit]').forEach(i => i.checked = !!(settings.trg & i.dataset.bit));
+  [...$('styles').children].forEach((b, i) => b.setAttribute('aria-pressed', i === settings.sty));
+  const g = nearest(GAPS, settings.gap);
+  if (document.activeElement !== $('gap') || Date.now() >= holdUntil) $('gap').value = g;
+  $('gapOut').textContent = 'About every ' + spell(GAPS[g]).replace(/^1 /, '');
+  $('gap').setAttribute('aria-valuetext', spell(GAPS[g]));
+  $('lonely').value = LONELY[nearest(LONELY, settings.lon)];
+  $('lonelyRow').hidden = !(settings.trg & 8);
+  $('quietRow').hidden = !settings.q;
+  $('qs').value = settings.qs;
+  $('qe').value = settings.qe;
+  $('quietNote').textContent = settings.qnow ? 'Quiet right now' : 'No automatic movement or sound';
+  const lim = settings.lim || 60;
+  $('pan').min = -lim; $('pan').max = lim;
+  $('pan').disabled = $('center').disabled = !settings.mov;
+  $('servoNote').hidden = !(settings.mov && settings.srv === 0);
+}
+
+// ---------------------------------------------------------------- reactions
+function drawReactions(names) {
+  const box = $('reactions');
+  box.textContent = '';
+  GROUPS.forEach((title, g) => {
+    const members = names.filter(n => info(n)[2] === g);
+    if (!members.length) return;
+    const group = document.createElement('div');
+    group.className = 'group';
+    const h = document.createElement('h3');
+    h.textContent = title;
+    const grid = document.createElement('div');
+    grid.className = 'grid';
+    members.forEach(n => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.dataset.name = n;
+      const icon = document.createElement('span');
+      icon.textContent = info(n)[0];
+      icon.setAttribute('aria-hidden', 'true');
+      b.append(icon, info(n)[1]);
+      b.onclick = () => react(n);
+      grid.append(b);
+    });
+    group.append(h, grid);
+    box.append(group);
+  });
+}
+
+function react(name) {
+  attempt(send('REACT:' + name).then(() => {
+    // Over Wi-Fi the result is read back, rather than sent as an event.
+    if (link instanceof HttpLink) setTimeout(() => link && link.command('AUTO:GET').then(r => applyReply(r), () => {}), 400);
+  }));
+}
+
+let lastEventAt = 0;
+function onEvent(name, why) {
+  lastEventAt = Date.now();
+  shownLast = name + '|' + why;
+  showLast(name, why, 0);
+  const list = $('log');
+  if (list.firstElementChild && list.firstElementChild.className === 'note') list.textContent = '';
+  const li = document.createElement('li');
+  const t = document.createElement('time');
+  t.textContent = new Date().toLocaleTimeString([], { hour:'2-digit', minute:'2-digit', second:'2-digit' });
+  const s = document.createElement('span');
+  s.textContent = info(name)[0] + ' ' + info(name)[1] + ' · ' + (WHY[why] || why);
+  li.append(t, s);
+  list.prepend(li);
+  while (list.children.length > 30) list.lastElementChild.remove();
+  document.querySelectorAll('.grid button').forEach(b => b.classList.toggle('sent', b.dataset.name === name));
+  wiggle();
+}
+
+function showLast(name, why, ago) {
+  $('lastName').textContent = info(name)[0] + ' ' + info(name)[1];
+  $('lastWhy').textContent = (WHY[why] || why) + (ago >= 60 ? ' · ' + Math.round(ago / 60) + ' min ago' : '');
+  $('eyes').innerHTML = EYES[info(name)[3]];
+}
+
+let wiggleTimers = [];
+function turnHead(deg) { $('head').style.transform = 'rotateY(' + deg + 'deg)'; }
+function faceForward() {      // reactions finish facing forward, so the slider follows
+  turnHead(0);
+  $('pan').value = 0;
+  $('panOut').textContent = '0°';
+}
+function wiggle() {
+  faceForward();
+  wiggleTimers.forEach(clearTimeout);
+  wiggleTimers = settings.mov === 0 ? [] : [[18, 0], [-18, 260], [0, 520]].map(([d, at]) => setTimeout(turnHead, at, d));
+}
+
+// ---------------------------------------------------------------- head
+let panBusy = false, panNext = null;
+function pan(deg) {
+  wiggleTimers.forEach(clearTimeout);
+  turnHead(deg);
+  $('panOut').textContent = deg + '°';
+  panNext = deg;
+  if (panBusy) return;         // the newest position goes out when this one returns
+  panBusy = true;
+  (async () => {
+    while (panNext !== null) {
+      const d = panNext;
+      panNext = null;
+      try { await send('SERVO:' + d); } catch (e) { toast(e.message); panNext = null; }
+      await new Promise(r => setTimeout(r, 80));
+    }
+    panBusy = false;
+  })();
+}
+
+// ---------------------------------------------------------------- misc
+let toastTimer = 0;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => $('toast').classList.remove('show'), 4000);
+}
+
+async function connectWith(open) {
+  const buttons = $('connect').querySelectorAll('button');
+  const state = [...buttons].map(b => b.disabled);
+  buttons.forEach(b => b.disabled = true);
+  try {
+    await attach(await open());
+  } catch (e) {
+    if (e.name !== 'NotFoundError') toast(e.message);   // NotFoundError: the chooser was closed
+  } finally {
+    buttons.forEach((b, i) => b.disabled = state[i]);
+  }
+}
+
+// ---------------------------------------------------------------- start
+STYLES.forEach((name, i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = name;
+  b.onclick = () => change({ sty:i });
+  $('styles').append(b);
+});
+TRIGGERS.forEach(([bit, title, text]) => {
+  const l = document.createElement('label');
+  l.className = 'switch';
+  const s = document.createElement('span');
+  const small = document.createElement('small');
+  small.textContent = text;
+  s.append(title, small);
+  const i = document.createElement('input');
+  i.type = 'checkbox';
+  i.setAttribute('role', 'switch');
+  i.dataset.bit = bit;
+  i.onchange = () => change({ trg: i.checked ? settings.trg | bit : settings.trg & ~bit });
+  l.append(s, i);
+  $('triggers').append(l);
+  if (bit === 8) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.id = 'lonelyRow';
+    row.innerHTML = '<label for="lonely" class="note">Feels lonely after</label><select id="lonely"></select>';
+    $('triggers').append(row);
+  }
+});
+LONELY.forEach(m => $('lonely').add(new Option(m < 60 ? m + (m === 1 ? ' minute' : ' minutes') : m / 60 + (m === 60 ? ' hour' : ' hours'), m)));
+for (let h = 0; h < 24; h++) { $('qs').add(new Option(hourName(h), h)); $('qe').add(new Option(hourName(h), h)); }
+$('gap').max = GAPS.length - 1;
+
+document.querySelectorAll('[data-key]').forEach(i => i.onchange = () => {
+  change({ [i.dataset.key]: i.checked ? 1 : 0 });
+  if (i.dataset.key === 'mov') faceForward();
+});
+$('gap').oninput = () => change({ gap: GAPS[$('gap').value] });
+$('lonely').onchange = () => change({ lon: +$('lonely').value });
+$('qs').onchange = () => change({ qs: +$('qs').value });
+$('qe').onchange = () => change({ qe: +$('qe').value });
+$('pan').oninput = () => pan(+$('pan').value);
+$('center').onclick = () => { $('pan').value = 0; pan(0); };
+$('btnRandom').onclick = () => react('random');
+$('disconnect').onclick = detach;
+$('btnBle').onclick = () => connectWith(BleLink.open);
+$('btnUsb').onclick = () => connectWith(UsbLink.open);
+$('btnDemo').onclick = () => connectWith(async () => new DemoLink());
+
+$('btnBle').disabled = !navigator.bluetooth;
+$('btnUsb').disabled = !navigator.serial;
+$('connectNote').textContent = navigator.bluetooth || navigator.serial
+  ? 'On the same Wi-Fi as the robot? You can also open http://yuyk.local/reactions.'
+  : 'Bluetooth and USB need Chrome or Edge, with this page opened as a file. Over Wi-Fi, open http://yuyk.local/reactions in any browser.';
+
+$('eyes').innerHTML = EYES.plain;
+drawReactions(Object.keys(INFO));
+setConnected(false);
+
+// Served by the robot: connect straight away.
+if (location.protocol === 'http:') {
+  $('connect').hidden = true;
+  attach(new HttpLink()).catch(() => setConnected(false));
+}
+</script>
+</body>
+</html>

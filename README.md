@@ -42,6 +42,63 @@ PommAI (பொம்மை) is a compact, autonomous desktop AI companion robot 
 | **Power Input** | Native USB Type-C | Continuous desktop USB power or 3.7V LiPo battery |
 | **Touch Sensor** | TTP223 Capacitive Touch Module | Head touch detection |
 | **Audio** | Passive Buzzer (GPIO 2) | Sound effects, chimes, and timer alarms |
+| **Pan Servo** | SG90 / MG90S positional servo (GPIO 3) | Turns the head with each expression |
+
+### Pan servo wiring
+
+| Servo wire | Connect to |
+| :--- | :--- |
+| Signal (orange / yellow) | GPIO 3 |
+| Power (red) | 5V, **not** 3.3V, with a 470 µF or larger capacitor next to the servo |
+| Ground (brown / black) | GND, shared with the ESP32-C3 |
+
+Use a positional (180°) servo; a continuous-rotation servo cannot hold an angle.
+
+### Head motion and reactions
+
+Send these over Bluetooth or USB serial (115200 baud, newline-terminated):
+
+| Command | Effect |
+| :--- | :--- |
+| `SERVO:CENTER` | Face forward |
+| `SERVO:30` | Turn to an angle, from -60 to 60 degrees |
+| `REACT:happy` | Play a face, head motion and sound together |
+| `REACT:RANDOM` | Pick one that suits the current personality |
+| `REACT:LIST` | List every reaction name (37 of them) |
+| `AUTO:GET` | Show the automatic reaction settings and status |
+| `AUTO:SET:{"on":0}` | Change settings; send only the ones to change |
+
+Over Wi-Fi, send the same text to `POST /api/reactions?c=<command>`.
+
+### Automatic reactions
+
+The robot also reacts by itself, with no touch:
+
+| Trigger | What it does |
+| :--- | :--- |
+| Random moods | Picks one to suit its personality: Calm, Balanced, Playful or Grumpy |
+| Little glances | Small head movements in between |
+| Time of day | Morning, lunch, evening and night greetings, and an hourly nod |
+| Being alone | Sulks after 10 minutes, cheers up when someone returns |
+| Connections | Startup, phone connecting or leaving, Wi-Fi changes |
+| Smart home | When a relay switches |
+
+Quiet hours (11 pm to 7 am by default) stop automatic movement and sound. They need the clock to be set.
+
+### Reactions control page
+
+One file, [`web_ui/reactions.html`](web_ui/reactions.html), works in three ways:
+
+- **Wi-Fi:** open `http://yuyk.local/reactions`, or the robot's IP address followed by `/reactions`.
+- **Bluetooth or USB:** open the file in Chrome or Edge on a computer.
+- **No robot:** open the file and choose *Try without a robot*.
+
+It is built into the firmware, so upload the firmware again after editing it.
+
+- **Pin, travel limit, centre trim and direction:** `firmware/src/servo_motion.h`
+- **Gestures, and which face uses which:** `firmware/src/servo_motion.cpp`
+- **Reactions and their sounds:** `firmware/src/reactions.cpp`
+- **Automatic triggers, moods and default settings:** `firmware/src/auto_reactions.cpp`
 
 ---
 
@@ -56,6 +113,10 @@ PommAI/
 │   ├── src/
 │   │   ├── ble_task.cpp      # Bluetooth Low Energy service & commands
 │   │   ├── display_task.cpp  # FreeRTOS display state machine & face selector
+│   │   ├── servo_motion.cpp  # Pan servo task, gestures & face-to-gesture map
+│   │   ├── reactions.cpp     # Named reactions (face + head motion + sound)
+│   │   ├── auto_reactions.cpp # Reactions that need no touch
+│   │   ├── reactions_api.cpp # Reaction commands for Wi-Fi, Bluetooth and USB
 │   │   ├── time_manager.cpp  # RTC sync & NTP timezone handling
 │   │   └── main.cpp          # FreeRTOS task launcher & hardware setup
 │   ├── data/                 # On-chip Web Dashboard (HTML, JS, CSS, LittleFS)
