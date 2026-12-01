@@ -270,6 +270,26 @@ void saveSettings() {
 }
 
 // ==========================================================================
+//  Raw blobs (for modules that keep their own settings struct)
+// ==========================================================================
+
+bool settingsLoadBlob(const char *key, void *data, size_t len) {
+    if (!_prefsReady) return false;
+    if (xSemaphoreTake(_prefsMutex, portMAX_DELAY) != pdTRUE) return false;
+    bool ok = _prefs.isKey(key) && _prefs.getBytesLength(key) == len &&
+              _prefs.getBytes(key, data, len) == len;
+    xSemaphoreGive(_prefsMutex);
+    return ok;
+}
+
+void settingsSaveBlob(const char *key, const void *data, size_t len) {
+    if (!_prefsReady) return;
+    if (xSemaphoreTake(_prefsMutex, portMAX_DELAY) != pdTRUE) return;
+    _prefs.putBytes(key, data, len);
+    xSemaphoreGive(_prefsMutex);
+}
+
+// ==========================================================================
 //  GPIO pin getters / setters
 // ==========================================================================
 

@@ -17,6 +17,8 @@
 #include <LittleFS.h>
 #include <ArduinoJson.h>
 #include "home_relay.h"
+#include "reactions_api.h"
+#include "auto_reactions.h"
 
 // Standard Nordic UART Service (NUS) UUIDs
 #define SERVICE_UUID           "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"
@@ -49,6 +51,17 @@ void bleSetLed(bool on) {
     digitalWrite(ONBOARD_BLUE_LED_PIN, on ? LOW : HIGH);
 }
 
+// Send a reply that may not fit in one notification (the size limit depends on
+// the phone). Goes out in pieces; the newline marks the end.
+static void bleNotifyLong(const String &msg) {
+    const size_t PIECE = 160;
+    const String line = msg + "\n";
+    for (size_t i = 0; i < line.length(); i += PIECE) {
+        if (i > 0) vTaskDelay(pdMS_TO_TICKS(15));
+        bleNotify(line.substring(i, i + PIECE));
+    }
+}
+
 // Process received command string (from BLE or Serial)
 static void handleCommand(const String &cmd) {
     String trimmed = cmd;
@@ -57,7 +70,9 @@ static void handleCommand(const String &cmd) {
 
     Serial.printf("[CMD] Received: %s\n", trimmed.c_str());
 
+    String reactionReply;
     if (trimmed.startsWith("PLAY:")) {
+        autoReactionsInteraction();
         String filename = trimmed.substring(5);
         filename.trim();
         if (filename.length() > 0) {
@@ -71,6 +86,10 @@ static void handleCommand(const String &cmd) {
                 bleNotify("ERR:NO_FILE:" + filename);
             }
         }
+    } else if (reactionsCommand(trimmed, reactionReply)) {
+        // REACT: / SERVO: / AUTO: -- see reactions_api.h
+        Serial.println(reactionReply);
+        bleNotifyLong(reactionReply);
     } else if (trimmed.startsWith("QGIF_START:")) {
         _incomingQgifName = trimmed.substring(11);
         _incomingQgifName.trim();

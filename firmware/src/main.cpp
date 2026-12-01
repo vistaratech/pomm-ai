@@ -21,6 +21,10 @@
 #include "input_task.h"
 #include "ble_task.h"
 #include "home_relay.h"
+#include "servo_motion.h"
+#include "reactions.h"
+#include "auto_reactions.h"
+#include "reactions_api.h"
 #include "dual_control_html.h"
 
 #include "gif_types.h"
@@ -70,6 +74,11 @@ void setup() {
     // 5. GIF player + idle animation
     gifPlayerInit(&u8g2);
     gifPlayerSetIdleAnimation(&sys_idle_gif);
+
+    // 5.2. Pan servo: the head moves whenever the face changes
+    servoMotionInit();
+    autoReactionsInit();
+    gifPlayerSetFaceCallback(reactionsOnFace);
 
     // 5.5. Start BLE Server as "PommAI" immediately on boot
     bleInit();
@@ -129,6 +138,9 @@ void setup() {
             }
         }
     );
+
+    // 9.4. Reactions page and commands
+    reactionsApiInit(server);
 
     // 9.5. Dual Mode (Smart Home Relay & RC Car) endpoints
     server.on("/control", HTTP_GET, [](AsyncWebServerRequest *request) {
