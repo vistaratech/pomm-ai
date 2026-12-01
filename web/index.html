@@ -2,528 +2,322 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>QBIT / PommAI</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <title>PommAI</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700&family=Hind+Madurai:wght@400;500;600;700&family=Pixelify+Sans:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <defs>
+      <symbol id="i-faces" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="4"/><path d="M8.5 10.5v2M15.5 10.5v2"/></symbol>
+      <symbol id="i-react" viewBox="0 0 24 24"><path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.6-7 10-7 10z"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-studio" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8.5 7 10 4h4l1.5 3"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+      <symbol id="i-route" viewBox="0 0 24 24"><path d="M6 20V12a3 3 0 0 1 3-3h10M15 5l4 4-4 4"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="m4 11 8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19zM12 20.500v-6"/></symbol>
+    </defs>
+  </svg>
 
-  <!-- ================= TOP APP BAR ================= -->
-  <header class="qbit-header">
-    <div class="qbit-header-inner">
-      <div class="qbit-brand">
-        <span class="qbit-logo-red">Q</span><span class="qbit-logo-white">BIT</span>
-        <span class="qbit-logo-sep">/</span>
-        <span class="qbit-logo-name">PommAI</span>
-      </div>
-
-      <!-- Quick Connection Pill Button (Bluetooth & USB) -->
-      <button class="conn-pill-btn" id="btn-open-conn" type="button" title="Device Connection Status & Settings">
-        <span class="status-indicator-dot" id="status-dot"></span>
-        <span class="conn-pill-label" id="header-conn-text">Connect</span>
+  <header class="top">
+    <div class="brand"><b lang="ta">பொம்மை</b> PommAI</div>
+    <nav class="keys" aria-label="Screens">
+      <button type="button" data-go="faces" aria-current="page">Faces</button>
+      <button type="button" data-go="react">Reactions</button>
+      <button type="button" data-go="clock">Clock</button>
+      <button type="button" data-go="studio">Studio</button>
+      <button type="button" data-go="route">Route</button>
+      <button type="button" data-go="home">Home</button>
+    </nav>
+    <div class="top-right">
+      <button type="button" class="key icon" id="theme" aria-label="Switch between light and dark">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18z" class="fill"/><circle cx="12" cy="12" r="9"/></svg>
       </button>
+      <button type="button" class="key link" data-connect><i class="lamp"></i><span data-connect-label>Connect</span></button>
     </div>
   </header>
 
-  <!-- ================= MAIN CONTAINER ================= -->
-  <main class="qbit-container">
-
-    <!-- ========== VIEW 1: QGIF LIBRARY ========== -->
-    <section class="qbit-tab-view active" id="view-library">
-
-      <!-- Header Row: Title + Count + SELECT -->
-      <div class="library-header-row">
-        <div class="title-with-count">
-          <h1 class="library-title">QGIF Library</h1>
-          <span class="library-count" id="lib-count-badge">52 files</span>
-        </div>
-        <button class="qbit-btn-select" id="btn-select-mode">SELECT</button>
-      </div>
-
-      <!-- Search & Sort Row -->
-      <div class="search-sort-row">
-        <div class="search-box">
-          <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="11" cy="11" r="8"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+  <div class="bench">
+    <!-- The robot, on every screen -->
+    <aside class="stage" aria-label="Your robot">
+      <div class="scene">
+        <div class="bot">
+          <svg class="base" viewBox="0 0 300 120" aria-hidden="true">
+            <ellipse cx="150" cy="104" rx="146" ry="14" class="b-shadow"/>
+            <path d="M34 48 62 34h176l28 14v46l-28 14H62L34 94z" class="b-side"/>
+            <path d="M34 48 62 34h176l28 14-28 14H62z" class="b-top"/>
+            <path d="M72 40v-9c0-11 35-20 78-20s78 9 78 20v9c0 11-35 20-78 20s-78-9-78-20z" class="b-side2"/>
+            <ellipse cx="150" cy="31" rx="78" ry="20" class="b-top"/>
+            <ellipse cx="150" cy="27" rx="54" ry="13" class="b-disc"/>
           </svg>
-          <input type="text" id="search-input" placeholder="Search by name..." autocomplete="off" />
-        </div>
-
-        <div class="sort-box">
-          <select id="sort-select">
-            <option value="stars">Most stars</option>
-            <option value="downloads">Most downloads</option>
-            <option value="newest">Newest</option>
-            <option value="name">Name</option>
-          </select>
-          <span class="sort-arrow">⌵</span>
-        </div>
-      </div>
-
-      <!-- Upload Drop Zone -->
-      <div class="qbit-drop-zone" id="drop-zone">
-        <input type="file" id="file-input" accept=".qgif" multiple hidden />
-        <div class="upload-arrow-wrap">
-          <svg class="upload-red-arrow" viewBox="0 0 24 24" fill="none" stroke="#ff4d4f" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="12" y1="19" x2="12" y2="5"/>
-            <polyline points="5 12 12 5 19 12"/>
-          </svg>
-        </div>
-        <span class="drop-zone-text">Drop .qgif files here or click to upload</span>
-      </div>
-
-      <!-- Active Playing Status Banner -->
-      <div class="now-playing-banner" id="playing-banner">
-        <span class="banner-check">✓</span>
-        <span class="banner-text" id="playing-banner-text">PommAI OLED playing Hello.qgif</span>
-      </div>
-
-      <!-- QGIF Cards List -->
-      <div class="qbit-cards-list" id="qgif-cards-list">
-        <!-- Dynamically rendered by main.ts -->
-      </div>
-    </section>
-
-    <!-- ========== VIEW 2: TIME & DATE ========== -->
-    <section class="qbit-tab-view" id="view-clock">
-      <div class="clock-panel-box">
-        <div class="clock-panel-header">
-          <h2 class="clock-panel-title">Real-Time Clock</h2>
-          <span class="clock-panel-sub">Sync phone or laptop time directly to the robot OLED display.</span>
-        </div>
-
-        <div class="clock-display-card">
-          <div class="clock-time-digits">
-            <span class="digits-hhmm" id="clock-live-time">12:00:00</span>
-            <span class="digits-ampm" id="clock-live-ampm">PM</span>
+          <div class="neck"></div>
+          <div class="head" id="head">
+            <div class="knob"></div>
+            <div class="touch"></div>
+            <div class="front"><canvas id="screen" class="oled" width="128" height="64"></canvas></div>
           </div>
-          <div class="clock-date-str" id="clock-live-date">Friday, November 6, 2026</div>
+          <div class="grip" id="grip" tabindex="0" role="group" aria-roledescription="head control" aria-label="Robot head. Drag it, or use the arrow keys, to turn and tilt. Home faces forward."></div>
+        </div>
+      </div>
+      <div class="plate" aria-live="polite">
+        <div>
+          <strong id="stage-title">Happy</strong>
+          <span id="stage-detail">Preview. Connect your robot to show it there.</span>
+        </div>
+      </div>
+      <div class="pose-row">
+        <span id="pose">0° turn, 0° tilt</span>
+        <button type="button" class="text-button" id="face-forward">Face forward</button>
+      </div>
+      <p class="hint">Drag the head to move it.</p>
+    </aside>
 
-          <button class="btn-sync-time" id="btn-sync-time">
-            <svg class="sync-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"/>
-            </svg>
-            <span>SYNC TIME TO POMMAI</span>
-          </button>
+    <main>
+      <!-- ============ Faces ============ -->
+      <section class="view" id="view-faces">
+        <div class="view-head">
+          <h1>Faces</h1>
+          <span class="quiet" id="face-count"></span>
+        </div>
+        <div class="tools">
+          <input type="search" id="face-search" class="field" placeholder="Find a face" aria-label="Find a face" autocomplete="off" />
+          <button type="button" class="key" id="face-drop">Add .qgif</button>
+          <input type="file" id="face-files" accept=".qgif" multiple hidden />
+        </div>
+        <div class="chips" id="face-kinds" role="group" aria-label="Kind of face"></div>
+        <div class="grid" id="face-grid"></div>
+        <p class="empty" id="face-empty" hidden></p>
+      </section>
 
-          <button class="btn-clock-display" id="btn-show-clock">
-            <svg class="clock-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="10"/>
-              <polyline points="12 6 12 12 16 14"/>
-            </svg>
-            <span>DISPLAY CLOCK ON OLED</span>
-          </button>
+      <!-- ============ Reactions ============ -->
+      <section class="view" id="view-react" hidden>
+        <div class="view-head">
+          <h1>Reactions</h1>
+          <button type="button" class="key" id="rx-random">Surprise me</button>
+        </div>
+        <div class="notice" id="rx-banner" role="status">
+          <span id="rx-banner-text"></span>
+          <button type="button" class="key" id="rx-connect">Connect</button>
+        </div>
+        <div class="segments three" id="rx-tabs" role="group" aria-label="Reactions">
+          <button type="button" data-rx-tab="pick" aria-pressed="true">Pick one</button>
+          <button type="button" data-rx-tab="auto" aria-pressed="false">On its own</button>
+          <button type="button" data-rx-tab="head" aria-pressed="false">Head</button>
         </div>
 
-        <div class="settings-card-group">
-          <div class="control-toggle-row">
-            <div>
-              <div class="control-row-title">24-Hour Format</div>
-              <div class="control-row-hint">Display clock as 14:00 on the OLED display</div>
-            </div>
-            <label class="qbit-toggle">
-              <input type="checkbox" id="toggle-24h" />
-              <span class="qbit-slider"></span>
-            </label>
-          </div>
+        <div class="rx-page" id="rx-page-pick"><div id="rx-groups"></div></div>
 
-          <div class="control-select-row">
-            <div>
-              <div class="control-row-title">Timezone</div>
-              <div class="control-row-hint">NTP and real-time clock offset</div>
+        <div class="rx-page" id="rx-page-auto" hidden>
+        <div class="pair">
+          <fieldset class="panel" data-rx-live>
+            <h2>Character</h2>
+            <label class="line"><span>React without being touched</span><input type="checkbox" class="switch" role="switch" data-rx-key="on" /></label>
+            <div class="block">
+              <span class="label" id="rx-style-label">Personality</span>
+              <div class="segments" id="rx-styles" role="group" aria-labelledby="rx-style-label"></div>
             </div>
-            <select class="qbit-select" id="select-tz">
-              <option value="Asia/Kolkata" selected>Asia/Kolkata (IST)</option>
-              <option value="UTC">UTC (Universal)</option>
-              <option value="America/New_York">America/New York (EST)</option>
-              <option value="America/Los_Angeles">America/Los Angeles (PST)</option>
-              <option value="Europe/London">Europe/London (GMT)</option>
-              <option value="Asia/Singapore">Asia/Singapore (SGT)</option>
-              <option value="Asia/Tokyo">Asia/Tokyo (JST)</option>
+            <div class="block">
+              <label class="label" for="rx-gap">How often <output id="rx-gap-out"></output></label>
+              <input type="range" id="rx-gap" min="0" step="1" />
+            </div>
+            <label class="line"><span>Sounds<small>For reactions on its own. Ones you pick always make theirs.</small></span><input type="checkbox" class="switch" role="switch" data-rx-key="snd" /></label>
+            <label class="line"><span>Quiet hours<small id="rx-quiet-hint"></small></span><input type="checkbox" class="switch" role="switch" data-rx-key="q" /></label>
+            <div class="inline" id="rx-quiet-row">
+              <label for="rx-qs">From</label><select class="field" id="rx-qs"></select>
+              <label for="rx-qe">to</label><select class="field" id="rx-qe"></select>
+            </div>
+          </fieldset>
+
+          <fieldset class="panel" data-rx-live>
+            <h2>What sets it off</h2>
+            <div id="rx-triggers"></div>
+            <div class="inline" id="rx-lonely-row">
+              <label for="rx-lonely">Feels lonely after</label><select class="field" id="rx-lonely"></select>
+            </div>
+          </fieldset>
+        </div>
+        <div class="panel">
+          <h2>What it did</h2>
+          <ul class="log" id="rx-log"><li class="empty">Reactions from your robot will appear here.</li></ul>
+          <p class="quiet">On the same Wi-Fi as the robot? You can also open http://yuyk.local/reactions.</p>
+        </div>
+        </div>
+
+        <div class="rx-page" id="rx-page-head" hidden>
+            <fieldset class="panel" data-rx-live>
+              <h2>Head</h2>
+              <label class="line"><span>Head movement<small>When off, the servos stay still</small></span><input type="checkbox" class="switch" role="switch" data-rx-key="mov" /></label>
+              <div class="block">
+                <label class="label" for="rx-pan">Left and right <output id="rx-pan-out">0°</output></label>
+                <input type="range" id="rx-pan" min="-60" max="60" step="1" value="0" />
+              </div>
+              <div class="block" id="rx-tilt-field">
+                <label class="label" for="rx-tilt">Up and down <output id="rx-tilt-out">0°</output></label>
+                <input type="range" id="rx-tilt" min="-25" max="25" step="1" value="0" />
+              </div>
+              <div class="actions">
+                <button type="button" class="key" id="rx-center">Face forward</button>
+                <button type="button" class="key" id="rx-test">Test each servo</button>
+              </div>
+              <p class="quiet" id="rx-servo-note" hidden></p>
+            </fieldset>
+        </div>
+      </section>
+
+      <!-- ============ Clock ============ -->
+      <section class="view" id="view-clock" hidden>
+        <div class="view-head"><h1>Clock</h1></div>
+        <div class="panel">
+          <div class="big-time"><span id="clock-time">12:00</span><small id="clock-half"></small></div>
+          <p class="quiet" id="clock-date"></p>
+          <div class="actions">
+            <button type="button" class="key main" id="clock-sync">Send the time to your robot</button>
+            <button type="button" class="key" id="clock-show">Show the clock</button>
+          </div>
+        </div>
+        <div class="panel">
+          <label class="line"><span>24-hour clock</span><input type="checkbox" class="switch" role="switch" id="clock-24" /></label>
+          <div class="line">
+            <label for="clock-tz">Time zone</label>
+            <select class="field" id="clock-tz">
+              <option value="Asia/Kolkata">India (Kolkata)</option>
+              <option value="Etc/UTC">UTC</option>
+              <option value="America/New_York">New York</option>
+              <option value="America/Los_Angeles">Los Angeles</option>
+              <option value="Europe/London">London</option>
+              <option value="Asia/Singapore">Singapore</option>
+              <option value="Asia/Tokyo">Tokyo</option>
             </select>
           </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- ========== VIEW 3: PHOTO & CAMERA TO OLED ========== -->
-    <section class="qbit-tab-view" id="view-photo">
-      <div class="photo-panel-box">
-        <div class="photo-panel-header">
-          <h2 class="photo-panel-title">Photo &amp; Camera Studio</h2>
-          <span class="photo-panel-sub">Convert selfies, pictures or live webcam into crisp 128x64 OLED display.</span>
-        </div>
-
-        <!-- Mode Segmented Switcher -->
-        <div class="photo-mode-segmented">
-          <button class="btn-mode-tab active" id="btn-mode-upload">📁 Upload Picture</button>
-          <button class="btn-mode-tab" id="btn-mode-camera">📷 Live Camera</button>
-        </div>
-
-        <!-- Hidden inputs & video -->
-        <input type="file" id="photo-file-picker" accept="image/*" hidden />
-        <video id="webcam-stream" autoplay playsinline muted hidden></video>
-
-        <!-- Realistic OLED Canvas Preview Box -->
-        <div class="photo-oled-bezel">
-          <canvas id="photo-preview-canvas" width="256" height="128"></canvas>
-          <div class="photo-bezel-badge" id="photo-status-badge">Ready for Photo</div>
-        </div>
-
-        <!-- Upload Drop / Select Box -->
-        <div class="photo-drop-banner" id="btn-choose-photo">
-          <svg class="photo-upload-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
-            <circle cx="8.5" cy="8.5" r="1.5"/>
-            <polyline points="21 15 16 10 5 21"/>
-          </svg>
-          <span id="photo-upload-text">Click to choose a photo (JPEG, PNG, WebP)</span>
-        </div>
-
-        <!-- Image Tuning Controls -->
-        <div class="settings-card-group">
-          <div class="slider-control-row">
-            <div class="slider-meta">
-              <span class="slider-title">Brightness</span>
-              <span class="slider-val" id="val-brightness">0</span>
-            </div>
-            <input type="range" class="qbit-range" id="slider-brightness" min="-80" max="80" value="0" />
+      <!-- ============ Studio ============ -->
+      <section class="view" id="view-studio" hidden>
+        <div class="view-head"><h1>Studio</h1></div>
+        <p class="lead">Turn a picture or your camera into dots for the robot's screen.</p>
+        <div class="panel">
+          <div class="segments two" role="group" aria-label="Source">
+            <button type="button" id="photo-from-picture" aria-pressed="true">Picture</button>
+            <button type="button" id="photo-from-camera" aria-pressed="false">Camera</button>
           </div>
-
-          <div class="slider-control-row">
-            <div class="slider-meta">
-              <span class="slider-title">Contrast</span>
-              <span class="slider-val" id="val-contrast">1.2x</span>
-            </div>
-            <input type="range" class="qbit-range" id="slider-contrast" min="0.5" max="2.5" step="0.1" value="1.2" />
+          <button type="button" class="drop" id="photo-choose"><span id="photo-choose-text">Choose a picture</span></button>
+          <input type="file" id="photo-file" accept="image/*" hidden />
+          <video id="photo-video" autoplay playsinline muted hidden></video>
+          <div class="block">
+            <label class="label" for="photo-bright">Brightness <output id="photo-bright-out">0</output></label>
+            <input type="range" id="photo-bright" min="-80" max="80" value="0" />
           </div>
-
-          <div class="control-toggle-row">
-            <div>
-              <div class="control-row-title">Invert Pixels</div>
-              <div class="control-row-hint">White on Black vs Black on White</div>
-            </div>
-            <label class="qbit-toggle">
-              <input type="checkbox" id="toggle-photo-invert" />
-              <span class="qbit-slider"></span>
-            </label>
+          <div class="block">
+            <label class="label" for="photo-contrast">Contrast <output id="photo-contrast-out">1.2×</output></label>
+            <input type="range" id="photo-contrast" min="0.5" max="2.5" step="0.1" value="1.2" />
           </div>
-
-          <div class="control-toggle-row">
-            <div>
-              <div class="control-row-title">Floyd-Steinberg Dithering</div>
-              <div class="control-row-hint">Smooth grayscale shading dots vs hard contrast</div>
-            </div>
-            <label class="qbit-toggle">
-              <input type="checkbox" id="toggle-photo-dither" checked />
-              <span class="qbit-slider"></span>
-            </label>
+          <label class="line"><span>Shade with dots<small>Off gives hard black and white</small></span><input type="checkbox" class="switch" role="switch" id="photo-dither" checked /></label>
+          <label class="line"><span>Swap black and white</span><input type="checkbox" class="switch" role="switch" id="photo-invert" /></label>
+        </div>
+        <div class="panel">
+          <div class="actions"><button type="button" class="key main" id="photo-send">Show on your robot</button></div>
+          <div class="inline">
+            <label for="photo-name">Keep it as</label>
+            <input type="text" class="field" id="photo-name" value="my_photo" maxlength="24" />
+            <button type="button" class="key" id="photo-save">Save on robot</button>
           </div>
         </div>
+      </section>
 
-        <!-- Action Buttons -->
-        <div class="photo-actions-row">
-          <button class="btn-photo-action btn-send-photo" id="btn-send-to-oled">
-            <svg class="btn-act-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
-            </svg>
-            <span>DISPLAY ON OLED</span>
-          </button>
-
-          <button class="btn-photo-action btn-save-photo" id="btn-save-to-robot">
-            <svg class="btn-act-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/>
-              <polyline points="17 21 17 13 7 13 7 21"/>
-              <polyline points="7 3 7 8 15 8"/>
-            </svg>
-            <span>SAVE TO ROBOT</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========== VIEW 4: BIKE BUDDY NAVIGATION ========== -->
-    <section class="qbit-tab-view" id="view-nav">
-      <div class="clock-panel-box">
-        <div class="clock-panel-header">
-          <h2 class="clock-panel-title">🏍️ Bike Buddy Navigation</h2>
-          <span class="clock-panel-sub">Turn-by-turn road animation & directions for your motorcycle handlebar.</span>
-        </div>
-
-        <div class="clock-display-card" style="padding:16px">
-          <div style="font-size:0.85rem;color:var(--text-dim,#888);margin-bottom:12px">
-            Quick Maneuver Simulation (Live on OLED):
-          </div>
-          <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:16px">
-            <button class="pill-btn btn-web-nav-quick" type="button" data-icon="LEFT" data-dist="150m" data-street="Anna Salai">⬅ Left 150m</button>
-            <button class="pill-btn btn-web-nav-quick" type="button" data-icon="STRAIGHT" data-dist="1.2km" data-street="GST Road">⬆ Straight 1.2km</button>
-            <button class="pill-btn btn-web-nav-quick" type="button" data-icon="RIGHT" data-dist="250m" data-street="100 Feet Rd">➔ Right 250m</button>
-            <button class="pill-btn btn-web-nav-quick" type="button" data-icon="RIGHT" data-dist="25m" data-street="Turn Now!">⚡ Now! (25m)</button>
-            <button class="pill-btn btn-web-nav-quick" type="button" data-icon="UTURN" data-dist="50m" data-street="U-Turn Point">↶ U-Turn 50m</button>
-            <button class="pill-btn btn-web-nav-quick" type="button" data-icon="ROUNDABOUT" data-dist="200m" data-street="Rotary Exit 2">🔄 Rotary 200m</button>
-          </div>
-
-          <button class="btn-sync-time" id="btn-web-nav-stop" style="background:#ef4444;margin-top:6px">
-            <span>STOP NAV & SHOW BUDDY FACE</span>
-          </button>
-        </div>
-
-        <div class="clock-controls-card">
-          <div class="control-toggle-row">
-            <div>
-              <div class="control-row-title">Maneuver</div>
-              <div class="control-row-hint">Direction indicator</div>
-            </div>
-            <select class="qbit-select" id="web-nav-select-icon">
-              <option value="RIGHT">Turn Right (➔)</option>
-              <option value="LEFT">Turn Left (⬅)</option>
-              <option value="STRAIGHT">Continue Straight (⬆)</option>
-              <option value="SLIGHT_RIGHT">Slight Right (↗)</option>
-              <option value="SLIGHT_LEFT">Slight Left (↖)</option>
-              <option value="SHARP_RIGHT">Sharp Right</option>
-              <option value="SHARP_LEFT">Sharp Left</option>
-              <option value="UTURN">U-Turn (↶)</option>
-              <option value="ROUNDABOUT">Roundabout (🔄)</option>
-              <option value="ARRIVED">Arrived (🏁)</option>
+      <!-- ============ Route ============ -->
+      <section class="view" id="view-route" hidden>
+        <div class="view-head"><h1>Route</h1></div>
+        <p class="lead">Turn-by-turn directions on the robot, for your handlebar.</p>
+        <div class="turns" id="route-quick"></div>
+        <div class="panel">
+          <div class="line"><label for="route-icon">Turn</label>
+            <select class="field" id="route-icon">
+              <option value="RIGHT">Right</option>
+              <option value="LEFT">Left</option>
+              <option value="STRAIGHT">Straight on</option>
+              <option value="SLIGHT_RIGHT">Slight right</option>
+              <option value="SLIGHT_LEFT">Slight left</option>
+              <option value="SHARP_RIGHT">Sharp right</option>
+              <option value="SHARP_LEFT">Sharp left</option>
+              <option value="UTURN">U-turn</option>
+              <option value="ROUNDABOUT">Roundabout</option>
+              <option value="ARRIVED">Arrived</option>
             </select>
           </div>
+          <div class="line"><label for="route-dist">Distance</label><input type="text" class="field short" id="route-dist" value="250m" maxlength="8" /></div>
+          <div class="line"><label for="route-street">Street</label><input type="text" class="field" id="route-street" value="Anna Salai" maxlength="24" /></div>
+          <div class="actions">
+            <button type="button" class="key main" id="route-send">Send to your robot</button>
+            <button type="button" class="key" id="route-stop">Stop the route</button>
+          </div>
+        </div>
+      </section>
 
-          <div class="control-toggle-row">
-            <div>
-              <div class="control-row-title">Distance</div>
-              <div class="control-row-hint">Remaining distance</div>
+      <!-- ============ Home ============ -->
+      <section class="view" id="view-home" hidden>
+        <div class="view-head">
+          <h1>Home</h1>
+          <div class="actions tight">
+            <button type="button" class="key" id="relays-sync">Refresh</button>
+            <button type="button" class="key" id="relays-off">All off</button>
+          </div>
+        </div>
+        <div class="pair">
+          <div class="panel relay" id="relay-card-1">
+            <label class="line"><span class="relay-name">Light<small>Relay 1, GPIO 7</small></span><input type="checkbox" class="switch big" role="switch" id="relay-1" /></label>
+            <p class="relay-state" id="relay-state-1">Off</p>
+            <div class="inline"><span>On for</span>
+              <button type="button" class="key" data-sec="900">15 min</button>
+              <button type="button" class="key" data-sec="1800">30 min</button>
+              <button type="button" class="key" data-sec="3600">1 hour</button>
             </div>
-            <input type="text" id="web-nav-dist" class="input-text" style="width:100px;text-align:center" value="250m" />
           </div>
-
-          <div class="control-toggle-row">
-            <div>
-              <div class="control-row-title">Street / Highway</div>
-              <div class="control-row-hint">Name displayed on top bar</div>
+          <div class="panel relay" id="relay-card-2">
+            <label class="line"><span class="relay-name">Fan<small>Relay 2, GPIO 10</small></span><input type="checkbox" class="switch big" role="switch" id="relay-2" /></label>
+            <p class="relay-state" id="relay-state-2">Off</p>
+            <div class="inline"><span>On for</span>
+              <button type="button" class="key" data-sec="900">15 min</button>
+              <button type="button" class="key" data-sec="1800">30 min</button>
+              <button type="button" class="key" data-sec="3600">1 hour</button>
             </div>
-            <input type="text" id="web-nav-street" class="input-text" style="width:160px" value="Anna Salai" />
           </div>
         </div>
-
-        <div class="photo-actions-row">
-          <button class="btn-photo-action btn-send-photo" id="btn-web-nav-send">
-            <svg class="btn-act-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-            </svg>
-            <span>SEND ROUTE TO OLED</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-    <!-- ========== VIEW 5: SMART HOME RELAYS ========== -->
-    <section class="qbit-tab-view" id="view-home">
-      <div class="clock-panel-box">
-        <div class="clock-panel-header">
-          <h2 class="clock-panel-title">🏠 Smart Home Automation</h2>
-          <span class="clock-panel-sub">Dual relay control for lights, fans &amp; appliances on GPIO 7 &amp; 10.</span>
-        </div>
-
-        <!-- Master Status Card -->
-        <div class="clock-display-card" style="padding:18px 20px;text-align:left">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-            <span style="font-size:0.85rem;color:var(--text-dim,#888);font-weight:600">Controller Hub</span>
-            <span class="badge" id="relay-hub-badge" style="background:#0284c7;color:#fff;padding:4px 10px;border-radius:6px;font-size:0.75rem;font-weight:700">YUYK Super Mini</span>
-          </div>
-          <div style="display:flex;gap:10px;margin-top:10px">
-            <button class="pill-btn" type="button" id="btn-all-relays-off" style="flex:1;background:#ef4444;color:#fff;border:none;padding:10px 14px;border-radius:8px;font-weight:700;cursor:pointer">Turn All OFF</button>
-            <button class="pill-btn" type="button" id="btn-all-relays-on" style="flex:1;background:#10b981;color:#fff;border:none;padding:10px 14px;border-radius:8px;font-weight:700;cursor:pointer">Turn All ON</button>
-          </div>
-        </div>
-
-        <!-- Relay Controls Card -->
-        <div class="clock-controls-card">
-          <!-- Relay 1 Control Row -->
-          <div class="control-toggle-row" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
-            <div>
-              <div class="control-row-title" style="display:flex;align-items:center;gap:8px">
-                <span>💡 Relay 1 (GPIO 7)</span>
-                <span id="relay-1-pill" style="font-size:0.7rem;padding:2px 8px;border-radius:4px;background:#334155;color:#94a3b8;font-weight:700">OFF</span>
-              </div>
-              <div class="control-row-hint">Ceiling Light / Room Lamp</div>
-            </div>
-            <label class="qbit-toggle">
-              <input type="checkbox" id="toggle-relay-1" />
-              <span class="qbit-slider"></span>
-            </label>
-          </div>
-
-          <!-- Relay 1 Timers -->
-          <div style="display:flex;gap:6px;margin:8px 0 16px;justify-content:flex-end">
-            <button class="pill-btn btn-relay-timer" type="button" data-ch="1" data-sec="900" style="font-size:0.75rem;padding:5px 10px">15m</button>
-            <button class="pill-btn btn-relay-timer" type="button" data-ch="1" data-sec="1800" style="font-size:0.75rem;padding:5px 10px">30m</button>
-            <button class="pill-btn btn-relay-timer" type="button" data-ch="1" data-sec="3600" style="font-size:0.75rem;padding:5px 10px">1h</button>
-          </div>
-
-          <!-- Relay 2 Control Row -->
-          <div class="control-toggle-row" style="padding:12px 0;border-bottom:1px solid rgba(255,255,255,0.06)">
-            <div>
-              <div class="control-row-title" style="display:flex;align-items:center;gap:8px">
-                <span>🌀 Relay 2 (GPIO 10)</span>
-                <span id="relay-2-pill" style="font-size:0.7rem;padding:2px 8px;border-radius:4px;background:#334155;color:#94a3b8;font-weight:700">OFF</span>
-              </div>
-              <div class="control-row-hint">Ceiling Fan / Exhaust / Socket</div>
-            </div>
-            <label class="qbit-toggle">
-              <input type="checkbox" id="toggle-relay-2" />
-              <span class="qbit-slider"></span>
-            </label>
-          </div>
-
-          <!-- Relay 2 Timers -->
-          <div style="display:flex;gap:6px;margin:8px 0 8px;justify-content:flex-end">
-            <button class="pill-btn btn-relay-timer" type="button" data-ch="2" data-sec="900" style="font-size:0.75rem;padding:5px 10px">15m</button>
-            <button class="pill-btn btn-relay-timer" type="button" data-ch="2" data-sec="1800" style="font-size:0.75rem;padding:5px 10px">30m</button>
-            <button class="pill-btn btn-relay-timer" type="button" data-ch="2" data-sec="3600" style="font-size:0.75rem;padding:5px 10px">1h</button>
-          </div>
-        </div>
-
-        <!-- Sync Button -->
-        <div class="photo-actions-row">
-          <button class="btn-photo-action btn-send-photo" id="btn-sync-relays" style="background:#0284c7">
-            <svg class="btn-act-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-              <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
-            </svg>
-            <span>SYNC RELAY STATES</span>
-          </button>
-        </div>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- ================= FLOATING TACTILE PAPER BOTTOM DOCK ================= -->
-  <nav class="paper-bottom-dock" id="bottom-dock">
-    <div class="dock-pill-wrap">
-      <button class="dock-tab active" data-tab="library">
-        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
-          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
-        </svg>
-        <span class="dock-label">Library</span>
-      </button>
-
-      <button class="dock-tab" data-tab="clock">
-        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="12" cy="12" r="10"/>
-          <polyline points="12 6 12 12 16 14"/>
-        </svg>
-        <span class="dock-label">Clock</span>
-      </button>
-
-      <button class="dock-tab" data-tab="photo">
-        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
-          <circle cx="12" cy="13" r="4"/>
-        </svg>
-        <span class="dock-label">Studio</span>
-      </button>
-
-      <button class="dock-tab" data-tab="nav">
-        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-        </svg>
-        <span class="dock-label">Nav</span>
-      </button>
-
-      <button class="dock-tab" data-tab="home">
-        <svg class="dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-          <polyline points="9 22 9 12 15 12 15 22"/>
-        </svg>
-        <span class="dock-label">Home</span>
-      </button>
-
-      <button class="dock-tab dock-connect-btn" id="btn-dock-conn">
-        <span class="dock-dot-wrap">
-          <span class="status-indicator-dot" id="dock-status-dot"></span>
-        </span>
-        <span class="dock-label" id="dock-conn-label">Connect</span>
-      </button>
-    </div>
-  </nav>
-
-  <!-- ================= DEVICE CONNECTIVITY MODAL ================= -->
-  <div class="conn-modal-overlay" id="conn-modal" hidden>
-    <div class="conn-modal-box">
-      <div class="conn-modal-header">
-        <div class="conn-title-group">
-          <span class="conn-modal-title">Device Connectivity</span>
-          <span class="conn-status-tag" id="modal-conn-tag">Offline</span>
-        </div>
-        <button class="conn-modal-close" id="btn-close-modal">✕</button>
-      </div>
-
-      <div class="conn-options-list">
-        <!-- Bluetooth Button -->
-        <button class="conn-card-btn" id="btn-ble-connect">
-          <div class="conn-card-icon">📡</div>
-          <div class="conn-card-meta">
-            <div class="conn-card-name">PommAI Bluetooth (BLE)</div>
-            <div class="conn-card-desc" id="ble-card-sub">Pair with "PommAI" wirelessly</div>
-          </div>
-          <div class="conn-card-action">Connect</div>
-        </button>
-
-        <!-- BLE Show All Devices Fallback -->
-        <button class="conn-card-btn secondary" id="btn-ble-scan-all">
-          <div class="conn-card-icon">🔍</div>
-          <div class="conn-card-meta">
-            <div class="conn-card-name">Scan All Bluetooth Devices</div>
-            <div class="conn-card-desc">Show all nearby BLE devices</div>
-          </div>
-          <div class="conn-card-action">Scan All</div>
-        </button>
-
-        <!-- Web Serial (USB-C) -->
-        <button class="conn-card-btn" id="btn-serial-connect">
-          <div class="conn-card-icon">🔌</div>
-          <div class="conn-card-meta">
-            <div class="conn-card-name">Web Serial (USB-C Cable)</div>
-            <div class="conn-card-desc" id="serial-card-sub">115200 Baud · COM Port</div>
-          </div>
-          <div class="conn-card-action">Connect USB</div>
-        </button>
-
-        <!-- Disconnect Option -->
-        <button class="conn-card-btn danger" id="btn-disconnect-all" style="display: none;">
-          <div class="conn-card-icon">🛑</div>
-          <div class="conn-card-meta">
-            <div class="conn-card-name">Disconnect Device</div>
-            <div class="conn-card-desc">Close all active connections</div>
-          </div>
-          <div class="conn-card-action">Disconnect</div>
-        </button>
-      </div>
-
-      <!-- Telemetry Console -->
-      <div class="conn-console-area">
-        <div class="console-head-bar">
-          <span>BLUETOOTH &amp; SERIAL LOGS</span>
-          <button class="console-clear-btn" id="btn-clear-logs">Clear</button>
-        </div>
-        <div class="console-scroll-body" id="telemetry-logs">
-          [System Ready] Click "PommAI Bluetooth" or "Web Serial" to connect.
-        </div>
-      </div>
-    </div>
+      </section>
+    </main>
   </div>
 
-  <!-- ================= TOAST NOTIFICATION ================= -->
-  <div class="qbit-toast" id="qbit-toast" hidden></div>
+  <nav class="dock" aria-label="Screens">
+    <button type="button" data-go="faces" aria-current="page"><svg aria-hidden="true"><use href="#i-faces"/></svg>Faces</button>
+    <button type="button" data-go="react"><svg aria-hidden="true"><use href="#i-react"/></svg>React</button>
+    <button type="button" data-go="clock"><svg aria-hidden="true"><use href="#i-clock"/></svg>Clock</button>
+    <button type="button" data-go="studio"><svg aria-hidden="true"><use href="#i-studio"/></svg>Studio</button>
+    <button type="button" data-go="route"><svg aria-hidden="true"><use href="#i-route"/></svg>Route</button>
+    <button type="button" data-go="home"><svg aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+  </nav>
 
+  <dialog class="sheet" id="connect-sheet" aria-labelledby="sheet-title">
+    <div class="sheet-body">
+      <div class="view-head">
+        <h2 id="sheet-title">Connect your robot</h2>
+        <button type="button" class="key icon" id="sheet-close" aria-label="Close">✕</button>
+      </div>
+      <button type="button" class="way" id="connect-ble"><b>Bluetooth</b><span id="ble-note">Look for YUYK in the list</span></button>
+      <button type="button" class="way" id="connect-usb"><b>USB cable</b><span id="usb-note">Plug the robot into this computer</span></button>
+      <button type="button" class="text-button" id="connect-ble-all">Not in the list? Show all Bluetooth devices</button>
+      <button type="button" class="way bad" id="disconnect" hidden><b>Disconnect</b></button>
+      <details class="messages">
+        <summary>Messages</summary>
+        <pre id="log" tabindex="0"></pre>
+        <button type="button" class="text-button" id="log-clear">Clear</button>
+      </details>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
-
