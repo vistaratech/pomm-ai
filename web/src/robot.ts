@@ -1,6 +1,6 @@
 // The connection to the robot: Bluetooth (Nordic UART) or USB serial.
 
-import { closeSheet, log, openSheet, toast } from './ui';
+import { closeSheet, log, openSheet, toast, wait } from './ui';
 
 const NUS_SERVICE = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 const NUS_RX = '6e400002-b5a3-f393-e0a9-e50e24dcca9e';
@@ -23,6 +23,8 @@ export function onRobot(listener: RobotListener): void {
 /* eslint-disable @typescript-eslint/no-explicit-any -- Web Bluetooth and Web Serial have no built-in types */
 let bleDevice: any = null;
 let bleRx: any = null;
+let bleHeard = 0;            // when the robot last said anything
+let bleWanted = false;       // connect again by itself if the link drops
 let port: any = null;
 let reader: any = null;
 
@@ -106,41 +108,85 @@ async function connectBle(showAll: boolean): Promise<void> {
     return;
   }
 
-  try {
-    log('Bluetooth: connecting…');
-    bleDevice = device;
+  bleDevice = device;
+  if (!watched.has(device)) {
+    watched.add(device);
     device.addEventListener('gattserverdisconnected', () => lostBle(device));
-    const server = await device.gatt.connect();
-    await new Promise((r) => setTimeout(r, 250));   // Windows needs a moment to find the services
-    const service = await server.getPrimaryService(NUS_SERVICE);
-    const rx = await service.getCharacteristic(NUS_RX);
-    const tx = await service.getCharacteristic(NUS_TX);
-    await tx.startNotifications();
-    tx.addEventListener('characteristicvaluechanged', (event: any) => {
-      const text = new TextDecoder().decode(event.target.value);
-      log(`← ${text.trim()}`);
-      listeners.forEach((l) => l.message?.(text));
-    });
-    bleRx = rx;
-    await send('PING');
-    announce(device.name || 'PommAI');
-    closeSheet();
-    toast(`Connected to ${device.name || 'PommAI'}`);
-  } catch (err: any) {
-    log(`Bluetooth: ${err.message}`);
-    toast(`Bluetooth: ${err.message}`);
-    if (device.gatt.connected) device.gatt.disconnect();
-    else lostBle(device);
   }
+  toast('Connecting…');
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      await openBle(device);
+      bleWanted = true;
+      closeSheet();
+      toast(`Connected to ${device.name || 'PommAI'}`);
+      return;
+    } catch (err: any) {
+      log(`Bluetooth: try ${attempt}: ${err.message}`);
+      bleRx = null;
+      if (device.gatt.connected) device.gatt.disconnect();   // a half-open link would only get in the way
+      await wait(1200);
+      if (attempt === 3) toast(`Bluetooth: ${err.message}`);
+    }
+  }
+  bleDevice = null;
+  announce('');
+}
+
+const watched = new WeakSet<object>();
+
+// Opens the link and makes sure that the robot really answers on it.
+async function openBle(device: any): Promise<void> {
+  log('Bluetooth: connecting…');
+  const server = await device.gatt.connect();
+  await wait(250);   // Windows needs a moment to find the services
+  const service = await server.getPrimaryService(NUS_SERVICE);
+  const rx = await service.getCharacteristic(NUS_RX);
+  const tx = await service.getCharacteristic(NUS_TX);
+  tx.addEventListener('characteristicvaluechanged', (event: any) => {
+    bleHeard = Date.now();
+    const text = new TextDecoder().decode(event.target.value);
+    log(`← ${text.trim()}`);
+    listeners.forEach((l) => l.message?.(text));
+  });
+  await tx.startNotifications();
+  bleHeard = 0;
+  bleRx = rx;
+  for (let i = 0; i < 12 && !bleHeard; i++) {
+    if (i % 4 === 0) await sendBle('PING');
+    await wait(250);
+  }
+  if (!bleHeard) throw new Error('the robot did not answer');
+  announce(device.name || 'PommAI');
 }
 
 function lostBle(device: any): void {
   if (device !== bleDevice) return;
   const had = !!bleRx;
-  bleDevice = null;
   bleRx = null;
   announce('');
-  if (had) toast('Bluetooth disconnected');
+  if (!had || !bleWanted) return;
+  toast('Connection lost, trying again…');
+  void reconnect(device);
+}
+
+// The robot was switched off, restarted or out of reach: keep trying for a while.
+async function reconnect(device: any): Promise<void> {
+  for (const pause of [1500, 2000, 3000, 5000, 8000, 10000, 15000]) {
+    await wait(pause);
+    if (bleRx || device !== bleDevice || !bleWanted) return;
+    try {
+      await openBle(device);
+      toast(`Connected to ${device.name || 'PommAI'} again`);
+      return;
+    } catch (err: any) {
+      log(`Bluetooth: ${err.message}`);
+      bleRx = null;
+      if (device.gatt.connected) device.gatt.disconnect();
+    }
+  }
+  if (device === bleDevice) bleDevice = null;
+  toast('Could not reach the robot. Press Connect to try again.');
 }
 
 // ---------------------------------------------------------------- USB
@@ -190,12 +236,15 @@ async function readUsb(mine: any): Promise<void> {
 }
 
 export function disconnect(): void {
+  bleWanted = false;
   if (bleDevice?.gatt.connected) bleDevice.gatt.disconnect();
+  bleDevice = null;
+  bleRx = null;
   if (port) {
     port = null;
     reader?.cancel().catch(() => undefined);   // lets readUsb() close the port
-    announce('');
   }
+  announce('');
   toast('Disconnected');
 }
 
