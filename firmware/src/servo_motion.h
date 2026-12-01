@@ -7,12 +7,16 @@
 #include <Arduino.h>
 
 // --- Wiring and tuning: adjust these to match the assembled head ----------
-#define SERVO_PAN_PIN          3      // signal wire (free on XIAO and Super Mini)
+// Pins are for the ESP32-C3 Super Mini and must differ from the touch (GPIO 3),
+// display (GPIO 4 and 5) and relay (GPIO 7 and 10) pins. The XIAO ESP32-C3 has no
+// GPIO 1 pin, so move the pan servo to another free pin there. GPIO 2 is a boot
+// strapping pin: if uploading fails, unplug the tilt signal wire while you upload.
+#define SERVO_PAN_PIN          1      // signal wire
 #define SERVO_PAN_LIMIT_DEG    60     // furthest turn each way; protects the head cable
 #define SERVO_PAN_TRIM_DEG     0      // added to every angle so that 0 faces forward
 #define SERVO_PAN_REVERSED     false  // true if the head turns the wrong way
 
-#define SERVO_TILT_PIN         20     // signal wire (free on XIAO and Super Mini)
+#define SERVO_TILT_PIN         2      // signal wire
 #define SERVO_TILT_LIMIT_DEG   25     // furthest tilt up and down; keeps the head off the base
 #define SERVO_TILT_TRIM_DEG    0      // added to every angle so that 0 is level
 #define SERVO_TILT_REVERSED    false  // true if up and down are swapped

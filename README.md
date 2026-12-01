@@ -40,18 +40,20 @@ PommAI (பொம்மை) is a compact, autonomous desktop AI companion robot 
 | **Microcontroller (MCU)** | **Seeed Studio XIAO ESP32-C3** | 160MHz 32-bit RISC-V, Wi-Fi 2.4GHz, Bluetooth 5.0 LE, 4MB Flash |
 | **Display** | **0.96" / 1.3" I2C OLED or 1.69" IPS TFT** | High-contrast display for robot eyes & widgets |
 | **Power Input** | Native USB Type-C | Continuous desktop USB power or 3.7V LiPo battery |
-| **Touch Sensor** | TTP223 Capacitive Touch Module | Head touch detection |
-| **Audio** | Passive Buzzer (GPIO 2) | Sound effects, chimes, and timer alarms |
-| **Pan Servo** | SG90 / MG90S positional servo (GPIO 3) | Turns the head left and right |
-| **Tilt Servo** | SG90 / MG90S positional servo (GPIO 20) | Tilts the head up and down |
+| **Touch Sensor** | TTP223 Capacitive Touch Module (GPIO 3) | Head touch detection |
+| **Audio (optional)** | Passive Buzzer | Not fitted by default. Choose its GPIO on the dashboard to turn sounds on |
+| **Pan Servo** | SG90 / MG90S positional servo (GPIO 1) | Turns the head left and right |
+| **Tilt Servo** | SG90 / MG90S positional servo (GPIO 2) | Tilts the head up and down |
 
 ### Servo wiring
 
 | Servo wire | Pan (left and right) | Tilt (up and down) |
 | :--- | :--- | :--- |
-| Signal (orange / yellow) | GPIO 3 | GPIO 20 (XIAO: D7) |
+| Signal (orange / yellow) | GPIO 1 | GPIO 2 |
 | Power (red) | 5V, **not** 3.3V | 5V, **not** 3.3V |
 | Ground (brown / black) | GND, shared with the ESP32-C3 | GND, shared with the ESP32-C3 |
+
+Default pins, for the ESP32-C3 Super Mini: touch 3, display SCL 4 and SDA 5, pan servo 1, tilt servo 2, relays 7 and 10, no buzzer. The XIAO ESP32-C3 does not break out GPIO 1, so change `SERVO_PAN_PIN` in `firmware/src/servo_motion.h` there. GPIO 2 is a boot strapping pin: if uploading fails, unplug the tilt signal wire while you upload.
 
 Put a 470 µF or larger capacitor across 5V and GND next to the servos, and use a supply that can give at least 2 A. Use positional (180°) servos; a continuous-rotation servo cannot hold an angle.
 

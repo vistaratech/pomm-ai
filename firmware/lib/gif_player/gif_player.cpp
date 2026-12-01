@@ -29,12 +29,12 @@ static bool          _fileChanged   = false;
 static uint16_t      _speedDivisor  = 1;
 
 // --- Shuffle bag (fair random) ---
-static String        _shuffleBag[QGIF_MAX_FRAMES];
+static uint8_t       _shuffleBag[QGIF_MAX_FILES];   // indexes into _fileList
 static uint8_t       _shuffleTotal  = 0;   // number of files in the bag
 static uint8_t       _shufflePos    = 0;   // next index to hand out
 
 // --- Sequential file list & duration ---
-static String        _fileList[QGIF_MAX_FRAMES];
+static String        _fileList[QGIF_MAX_FILES];
 static uint8_t       _fileTotal     = 0;
 static uint8_t       _fileIndex     = 0;
 static uint16_t      _faceDurationSec = 30; // default 30s per face
@@ -45,7 +45,8 @@ static uint8_t       _loopCount     = 0;
 static uint8_t       _loopsPerGif   = 0;   // 0 = disabled
 
 // --- Face-change notification ---
-static void        (*_faceCallback)(const String &) = nullptr;
+static void        (*_faceCallback)(const String &, bool) = nullptr;
+static bool          _byItself      = false;   // the pending change is the player's own
 
 // --- Idle animation (PROGMEM, played between GIFs) ---
 static const AnimatedGIF *_idleAnim        = nullptr;
@@ -109,7 +110,7 @@ static bool _openFile(const String &filename) {
   _currentFile  = filename;
   _gifStartMs   = millis();
   _playing      = true;
-  if (_faceCallback) _faceCallback(_currentFile);
+  if (_faceCallback) _faceCallback(_currentFile, _byItself);
   return true;
 }
 
@@ -126,11 +127,12 @@ static bool _readFrame(uint8_t idx) {
 
 void gifPlayerScanFiles() {
   File root = LittleFS.open("/");
+  _shuffleTotal = 0;   // its indexes are about to change
   if (!root || !root.isDirectory()) { _fileTotal = 0; return; }
 
   _fileTotal = 0;
   File f = root.openNextFile();
-  while (f && _fileTotal < QGIF_MAX_FRAMES) {
+  while (f && _fileTotal < QGIF_MAX_FILES) {
     String name = String(f.name());
     f.close();
     if (name.endsWith(".qgif")) {
@@ -226,37 +228,6 @@ String gifPlayerGetFirstFile() {
   return "";
 }
 
-String gifPlayerGetNextFile(const String &current) {
-  File root = LittleFS.open("/");
-  if (!root || !root.isDirectory()) return "";
-
-  // Collect all .qgif filenames
-  String files[QGIF_MAX_FRAMES];  // reuse max as upper bound
-  uint8_t count = 0;
-  File f = root.openNextFile();
-  while (f && count < QGIF_MAX_FRAMES) {
-    String name = String(f.name());
-    f.close();
-    if (name.endsWith(".qgif")) {
-      if (name.startsWith("/")) name = name.substring(1);
-      files[count++] = name;
-    }
-    f = root.openNextFile();
-  }
-  root.close();
-
-  if (count == 0) return "";
-  if (count == 1) return files[0];
-
-  // Find current index, return next (wrap around)
-  for (uint8_t i = 0; i < count; i++) {
-    if (files[i] == current) {
-      return files[(i + 1) % count];
-    }
-  }
-  return files[0];  // current not found, return first
-}
-
 // ---------------------------------------------------------------------------
 // Shuffle bag -- Fisher-Yates for fair random without immediate repeats
 // ---------------------------------------------------------------------------
@@ -264,14 +235,12 @@ String gifPlayerGetNextFile(const String &current) {
 void gifPlayerBuildShuffleBag() {
   if (_fileTotal == 0) gifPlayerScanFiles();
   _shuffleTotal = 0;
-  for (uint8_t i = 0; i < _fileTotal && i < QGIF_MAX_FRAMES; i++) {
-    _shuffleBag[_shuffleTotal++] = _fileList[i];
-  }
+  for (uint8_t i = 0; i < _fileTotal; i++) _shuffleBag[_shuffleTotal++] = i;
 
   // Fisher-Yates shuffle
   for (int i = (int)_shuffleTotal - 1; i > 0; i--) {
     uint8_t j = random(i + 1);
-    String tmp      = _shuffleBag[i];
+    uint8_t tmp     = _shuffleBag[i];
     _shuffleBag[i]  = _shuffleBag[j];
     _shuffleBag[j]  = tmp;
   }
@@ -281,10 +250,10 @@ void gifPlayerBuildShuffleBag() {
 String gifPlayerNextShuffle() {
   if (_shuffleTotal == 0) gifPlayerBuildShuffleBag();
   if (_shuffleTotal == 0) return "";
-  if (_shuffleTotal == 1) return _shuffleBag[0];
+  if (_shuffleTotal == 1) return _fileList[_shuffleBag[0]];
 
   if (_shufflePos >= _shuffleTotal) {
-    String last = _shuffleBag[_shuffleTotal - 1];
+    uint8_t last = _shuffleBag[_shuffleTotal - 1];
     gifPlayerBuildShuffleBag();
     if (_shuffleTotal == 0) return "";
     if (_shuffleBag[0] == last && _shuffleTotal > 1) {
@@ -294,10 +263,10 @@ String gifPlayerNextShuffle() {
     }
   }
 
-  return _shuffleBag[_shufflePos++];
+  return _fileList[_shuffleBag[_shufflePos++]];
 }
 
-void gifPlayerSetFaceCallback(void (*callback)(const String &filename)) {
+void gifPlayerSetFaceCallback(void (*callback)(const String &filename, bool byItself)) {
   _faceCallback = callback;
 }
 
@@ -332,6 +301,7 @@ void gifPlayerStartIdleIfNoUserGifs() {
 void gifPlayerSetFile(const String &filename) {
   if (gifPlayerMutex) xSemaphoreTake(gifPlayerMutex, portMAX_DELAY);
   _requestedFile = filename;
+  _byItself      = false;
   _fileChanged   = true;
   if (gifPlayerMutex) xSemaphoreGive(gifPlayerMutex);
 }
@@ -387,6 +357,7 @@ void gifPlayerTick() {
           String next = gifPlayerNextSequential();
           if (next.length() > 0) {
             _requestedFile = next;
+            _byItself      = true;
             _fileChanged   = true;
           }
         }
@@ -444,6 +415,7 @@ void gifPlayerTick() {
       if (next.length() > 0) {
         Serial.printf("[FACE] Advancing to next expression: %s\n", next.c_str());
         _requestedFile = next;
+        _byItself      = true;
         _fileChanged   = true;
       }
     }

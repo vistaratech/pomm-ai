@@ -325,6 +325,12 @@ function setBlePill(el, connected, advertising) {
 
   // Populate each <select> with the available GPIO options
   [selTouch, selBuzzer, selSDA, selSCL].forEach(function (sel) {
+    if (sel === selBuzzer) {
+      var none = document.createElement('option');
+      none.value = 255;
+      none.textContent = 'None';
+      sel.appendChild(none);
+    }
     VALID_PINS.forEach(function (p) {
       var opt = document.createElement('option');
       opt.value = p;

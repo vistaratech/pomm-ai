@@ -3,10 +3,9 @@
 // ==========================================================================
 
 #include "ble_task.h"
-#include <BLEDevice.h>
-#include <BLEServer.h>
-#include <BLEUtils.h>
-#include <BLE2902.h>
+// NimBLE rather than the core's Bluedroid: it leaves room in RAM for the network
+// and web server tasks to start at all.
+#include <NimBLEDevice.h>
 #include <sys/time.h>
 
 #include "gif_player.h"
@@ -29,11 +28,23 @@
 #define LUMO_SERVICE_UUID      "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
 #define LUMO_CHAR_UUID         "beb5483e-36e1-4688-b7f5-ea07361b26a8"
 
-static BLEServer         *pServer            = nullptr;
-static BLECharacteristic *pTxCharacteristic   = nullptr;
-static BLECharacteristic *pLumoCharacteristic = nullptr;
-static bool               deviceConnected = false;
-static bool               oldDeviceConnected = false;
+static NimBLEServer         *pServer             = nullptr;
+static NimBLECharacteristic *pTxCharacteristic   = nullptr;
+static NimBLECharacteristic *pLumoCharacteristic = nullptr;
+static volatile bool         deviceConnected     = false;   // someone is really using it
+
+// After this board restarts, Windows reconnects on behalf of a page that no longer
+// listens. Such a connection never subscribes or writes; it is dropped after a while.
+#define UNUSED_CLIENT_MS  20000
+#define CLIENT_CHECK_MS   2000
+struct BleClient {
+    uint16_t      handle;
+    bool          open;
+    bool          used;     // has subscribed or written
+    unsigned long since;
+};
+static BleClient    _clients[CONFIG_BT_NIMBLE_MAX_CONNECTIONS];
+static portMUX_TYPE _clientLock = portMUX_INITIALIZER_UNLOCKED;
 
 // Buffer for receiving photo / camera frames (128x64 = 1024 bytes)
 static uint8_t  _incomingPhotoBuf[1024];
@@ -265,8 +276,27 @@ static void handleCommand(const String &cmd) {
         }
     } else if (trimmed.equalsIgnoreCase("PING")) {
         bleNotify("PONG:PommAI");
+    } else if (trimmed.equalsIgnoreCase("MEM")) {
+        // Free memory, and how much of each task's stack has never been used
+        String mem = "MEM:FREE=" + String(ESP.getFreeHeap()) + ";LOWEST=" + String(ESP.getMinFreeHeap()) +
+                     ";LARGEST=" + String(ESP.getMaxAllocHeap());
+        Serial.println(mem);
+        UBaseType_t count = uxTaskGetNumberOfTasks() + 4;
+        TaskStatus_t *tasks = (TaskStatus_t *)malloc(count * sizeof(TaskStatus_t));
+        if (tasks) {
+            count = uxTaskGetSystemState(tasks, count, NULL);
+            for (UBaseType_t i = 0; i < count; i++) {
+                Serial.printf("MEM:TASK=%s;UNUSED_STACK=%u\n", tasks[i].pcTaskName, (unsigned)tasks[i].usStackHighWaterMark);
+            }
+            free(tasks);
+        }
+        bleNotify(mem);
     } else if (trimmed.equalsIgnoreCase("INFO")) {
         String info = "INFO:NAME=PommAI;ID=" + getDeviceId() + ";VER=1.0.0";
+        // For finding power and memory problems. RESET is esp_reset_reason(): 1 = power on, 9 = brownout
+        info += ";UP=" + String(millis() / 1000) + ";RESET=" + String((int)esp_reset_reason()) +
+                ";HEAP=" + String(ESP.getFreeHeap()) + ";MINHEAP=" + String(ESP.getMinFreeHeap());
+        Serial.println(info);
         bleNotify(info);
     } else {
         // Relay & Home Control commands (R1:1, R1:0, R2:1, etc.)
@@ -274,7 +304,9 @@ static void handleCommand(const String &cmd) {
     }
 }
 
-// Background FreeRTOS task to receive commands over USB-C Serial
+static void checkClients();
+
+// Background FreeRTOS task to receive commands over USB-C Serial, and to look after Bluetooth
 static void serialCommandTask(void *param) {
     (void)param;
     String line = "";
@@ -291,45 +323,115 @@ static void serialCommandTask(void *param) {
                 if (line.length() > 1024) line = "";
             }
         }
+        checkClients();
         vTaskDelay(pdMS_TO_TICKS(50));
     }
 }
 
-class ServerCallbacks : public BLEServerCallbacks {
-    void onConnect(BLEServer *pServer) override {
-        deviceConnected = true;
-        bleSetLed(true); // Blue LED turns solid ON when connected!
-        Serial.println("[BLE] Client connected to PommAI! Blue LED turned ON.");
-        displayShowRobotFace(); // Dismiss QR code and show robot face immediately!
+static void clientOpened(uint16_t handle) {
+    portENTER_CRITICAL(&_clientLock);
+    for (BleClient &c : _clients) {
+        if (!c.open) {
+            c = { handle, true, false, millis() };
+            break;
+        }
+    }
+    portEXIT_CRITICAL(&_clientLock);
+}
+
+static void clientClosed(uint16_t handle) {
+    bool anyUsed = false;
+    portENTER_CRITICAL(&_clientLock);
+    for (BleClient &c : _clients) {
+        if (c.open && c.handle == handle) c.open = false;
+        if (c.open && c.used) anyUsed = true;
+    }
+    portEXIT_CRITICAL(&_clientLock);
+    deviceConnected = anyUsed;
+    bleSetLed(anyUsed);
+}
+
+// The first sign that a client is really there
+static void clientUsed(uint16_t handle) {
+    bool first = false;
+    portENTER_CRITICAL(&_clientLock);
+    for (BleClient &c : _clients) {
+        if (c.open && c.handle == handle && !c.used) {
+            c.used = true;
+            first  = true;
+        }
+    }
+    portEXIT_CRITICAL(&_clientLock);
+    if (!first) return;
+    const bool wasConnected = deviceConnected;
+    deviceConnected = true;
+    bleSetLed(true); // Blue LED turns solid ON when connected!
+    Serial.println("[BLE] Client connected to PommAI! Blue LED turned ON.");
+    if (!wasConnected) displayShowRobotFace(); // Dismiss QR code and show robot face immediately!
+}
+
+// Drops clients that never did anything, and keeps the robot findable
+static void checkClients() {
+    static unsigned long last = 0;
+    const unsigned long now = millis();
+    if (now - last < CLIENT_CHECK_MS || !pServer) return;
+    last = now;
+
+    for (BleClient &c : _clients) {
+        portENTER_CRITICAL(&_clientLock);
+        const bool drop = c.open && !c.used && now - c.since > UNUSED_CLIENT_MS;
+        const uint16_t handle = c.handle;
+        if (drop) c.since = now;   // try again later if this does not close it
+        portEXIT_CRITICAL(&_clientLock);
+        if (drop) {
+            Serial.println("[BLE] Dropping a connection that nobody is using");
+            pServer->disconnect(handle);
+        }
+    }
+    if (pServer->getConnectedCount() < CONFIG_BT_NIMBLE_MAX_CONNECTIONS &&
+        !NimBLEDevice::getAdvertising()->isAdvertising()) {
+        NimBLEDevice::startAdvertising();
+    }
+}
+
+class ServerCallbacks : public NimBLEServerCallbacks {
+    void onConnect(NimBLEServer *server, NimBLEConnInfo &info) override {
+        clientOpened(info.getConnHandle());
+        NimBLEDevice::startAdvertising();   // stay findable for another device
     }
 
-    void onDisconnect(BLEServer *pServer) override {
-        deviceConnected = false;
-        bleSetLed(false); // Blue LED turns OFF when disconnected!
-        Serial.println("[BLE] Client disconnected from PommAI. Blue LED turned OFF.");
-        // Restart advertising
-        pServer->startAdvertising();
-        Serial.println("[BLE] Restarted advertising as 'PommAI'");
+    void onDisconnect(NimBLEServer *server, NimBLEConnInfo &info, int reason) override {
+        clientClosed(info.getConnHandle());
+        Serial.println("[BLE] Client disconnected from PommAI.");
+        NimBLEDevice::startAdvertising();
     }
 };
 
-class RxCallbacks : public BLECharacteristicCallbacks {
-    void onWrite(BLECharacteristic *pCharacteristic) override {
-        String rxValue = pCharacteristic->getValue();
+class TxCallbacks : public NimBLECharacteristicCallbacks {
+    void onSubscribe(NimBLECharacteristic *pCharacteristic, NimBLEConnInfo &info, uint16_t subValue) override {
+        if (subValue > 0) clientUsed(info.getConnHandle());
+    }
+};
+
+class RxCallbacks : public NimBLECharacteristicCallbacks {
+    void onWrite(NimBLECharacteristic *pCharacteristic, NimBLEConnInfo &info) override {
+        clientUsed(info.getConnHandle());
+        NimBLEAttValue value = pCharacteristic->getValue();
+        String rxValue((const char *)value.data(), value.length());
         if (rxValue.length() > 0) {
             handleCommand(rxValue);
         }
     }
 };
 
-class LumoRxCallbacks : public BLECharacteristicCallbacks {
-    void onWrite(BLECharacteristic *pChar) override {
-        size_t len = pChar->getLength();
-        const uint8_t *data = pChar->getData();
-        if (len > 0 && data != nullptr) {
-            homeRelayProcessBinary(data, len);
+class LumoRxCallbacks : public TxCallbacks {
+    void onWrite(NimBLECharacteristic *pChar, NimBLEConnInfo &info) override {
+        clientUsed(info.getConnHandle());
+        NimBLEAttValue value = pChar->getValue();
+        if (value.length() > 0) {
+            homeRelayProcessBinary(value.data(), value.length());
             String status = homeRelayGetStatusString();
-            pChar->setValue((uint8_t *)status.c_str(), status.length());
+            pChar->setValue((const uint8_t *)status.c_str(), status.length());
             pChar->notify();
         }
     }
@@ -350,70 +452,68 @@ void bleInit() {
     bleSetLed(false);
 
     // 1. Initialize BLE with name "YUYK"
-    BLEDevice::init("YUYK");
-    BLEDevice::setMTU(517);
+    NimBLEDevice::init("YUYK");
+    NimBLEDevice::setMTU(517);
 
     // 2. Create BLE Server
-    pServer = BLEDevice::createServer();
+    pServer = NimBLEDevice::createServer();
     pServer->setCallbacks(new ServerCallbacks());
 
     // 3. Create Nordic UART Service (NUS)
-    BLEService *pService = pServer->createService(SERVICE_UUID);
+    NimBLEService *pService = pServer->createService(SERVICE_UUID);
 
     // 4. Create TX Characteristic (Notify to Web Browser)
     pTxCharacteristic = pService->createCharacteristic(
         CHARACTERISTIC_UUID_TX,
-        BLECharacteristic::PROPERTY_NOTIFY
+        NIMBLE_PROPERTY::NOTIFY
     );
-    pTxCharacteristic->addDescriptor(new BLE2902());
+    pTxCharacteristic->setCallbacks(new TxCallbacks());
 
     // 5. Create RX Characteristic (Write from Web Browser)
-    BLECharacteristic *pRxCharacteristic = pService->createCharacteristic(
+    NimBLECharacteristic *pRxCharacteristic = pService->createCharacteristic(
         CHARACTERISTIC_UUID_RX,
-        BLECharacteristic::PROPERTY_WRITE | BLECharacteristic::PROPERTY_WRITE_NR
+        NIMBLE_PROPERTY::WRITE | NIMBLE_PROPERTY::WRITE_NR
     );
     pRxCharacteristic->setCallbacks(new RxCallbacks());
     pService->start();
 
     // 6. Create Lumo Home Control BLE Service (Phone App)
-    BLEService *pLumoService = pServer->createService(LUMO_SERVICE_UUID);
+    NimBLEService *pLumoService = pServer->createService(LUMO_SERVICE_UUID);
     pLumoCharacteristic = pLumoService->createCharacteristic(
         LUMO_CHAR_UUID,
-        BLECharacteristic::PROPERTY_READ     |
-        BLECharacteristic::PROPERTY_WRITE    |
-        BLECharacteristic::PROPERTY_WRITE_NR |
-        BLECharacteristic::PROPERTY_NOTIFY   |
-        BLECharacteristic::PROPERTY_INDICATE
+        NIMBLE_PROPERTY::READ     |
+        NIMBLE_PROPERTY::WRITE    |
+        NIMBLE_PROPERTY::WRITE_NR |
+        NIMBLE_PROPERTY::NOTIFY   |
+        NIMBLE_PROPERTY::INDICATE
     );
-    pLumoCharacteristic->addDescriptor(new BLE2902());
     pLumoCharacteristic->setCallbacks(new LumoRxCallbacks());
-    pLumoCharacteristic->setValue(homeRelayGetStatusString().c_str());
+    String relayStatus = homeRelayGetStatusString();
+    pLumoCharacteristic->setValue((const uint8_t *)relayStatus.c_str(), relayStatus.length());
     pLumoService->start();
 
     // 7. Start Advertising with explicit complete local name in both Adv and Scan response
-    BLEAdvertising *pAdvertising = BLEDevice::getAdvertising();
-    pAdvertising->addServiceUUID(SERVICE_UUID);
-    pAdvertising->addServiceUUID(LUMO_SERVICE_UUID);
+    NimBLEAdvertising *pAdvertising = NimBLEDevice::getAdvertising();
 
-    BLEAdvertisementData advData;
+    NimBLEAdvertisementData advData;
     advData.setFlags(0x06); // General Discoverable Mode, BR/EDR Not Supported
     advData.setName("YUYK");
-    advData.setCompleteServices(BLEUUID(SERVICE_UUID));
+    advData.setCompleteServices(NimBLEUUID(SERVICE_UUID));
     pAdvertising->setAdvertisementData(advData);
 
-    BLEAdvertisementData scanData;
+    NimBLEAdvertisementData scanData;
     scanData.setName("YUYK");
     pAdvertising->setScanResponseData(scanData);
 
-    pAdvertising->setScanResponse(true);
-    pAdvertising->setMinPreferred(0x06);
-    pAdvertising->setMinPreferred(0x12);
-    BLEDevice::startAdvertising();
+    pAdvertising->enableScanResponse(true);
+    NimBLEDevice::startAdvertising();
 
     Serial.println("[BLE] YUYK Bluetooth is now advertising as 'YUYK'!");
 
     // 8. Start background Serial command listener (for USB-C Web Serial)
-    xTaskCreate(serialCommandTask, "serial_cmd", 3072, NULL, 1, NULL);
+    if (xTaskCreate(serialCommandTask, "serial_cmd", 4096, NULL, 1, NULL) != pdPASS) {
+        Serial.println("[BOOT] serial_cmd task did not start: out of memory");
+    }
 }
 
 bool bleIsConnected() {
@@ -422,11 +522,10 @@ bool bleIsConnected() {
 
 void bleNotify(const String &msg) {
     if (deviceConnected && pTxCharacteristic != nullptr) {
-        pTxCharacteristic->setValue((uint8_t *)msg.c_str(), msg.length());
-        pTxCharacteristic->notify();
+        pTxCharacteristic->notify((const uint8_t *)msg.c_str(), msg.length());
     }
     if (deviceConnected && pLumoCharacteristic != nullptr) {
-        pLumoCharacteristic->setValue((uint8_t *)msg.c_str(), msg.length());
+        pLumoCharacteristic->setValue((const uint8_t *)msg.c_str(), msg.length());
         pLumoCharacteristic->notify();
     }
 }

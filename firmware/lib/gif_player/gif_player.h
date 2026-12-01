@@ -14,10 +14,6 @@ bool gifPlayerHasFiles();
 // Return the filename of the first .qgif file found (empty if none).
 String gifPlayerGetFirstFile();
 
-// Return the filename after 'current' in alphabetical order (wraps around).
-// If current is empty or not found, returns the first file.
-String gifPlayerGetNextFile(const String &current);
-
 // Build (or rebuild) the internal shuffle bag by scanning LittleFS for
 // .qgif files and applying a Fisher-Yates shuffle.  Call once after init
 // and again whenever files are added/removed.
@@ -47,9 +43,10 @@ String gifPlayerNextSequential();
 // Pass an empty string to stop playback.
 void gifPlayerSetFile(const String &filename);
 
-// Called from the display task each time a face starts playing, whatever
-// triggered it.  Keep the callback short.  Pass nullptr to disable.
-void gifPlayerSetFaceCallback(void (*callback)(const String &filename));
+// Called from the display task each time a face starts playing. byItself is
+// true when the player moved on to the next face on its own, rather than being
+// asked to.  Keep the callback short.  Pass nullptr to disable.
+void gifPlayerSetFaceCallback(void (*callback)(const String &filename, bool byItself));
 
 // Return the filename currently being played (empty if idle).
 String gifPlayerGetCurrentFile();

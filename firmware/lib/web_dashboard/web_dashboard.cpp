@@ -632,8 +632,8 @@ static void handlePostPins(AsyncWebServerRequest *request) {
     uint8_t sda    = (uint8_t)request->getParam("sda")->value().toInt();
     uint8_t scl    = (uint8_t)request->getParam("scl")->value().toInt();
 
-    // Validate: all pins must be in the allowed set
-    if (!isValidPin(touch) || !isValidPin(buzzer) ||
+    // Validate: all pins must be in the allowed set (the buzzer may be left out)
+    if (!isValidPin(touch) || (buzzer != PIN_NONE && !isValidPin(buzzer)) ||
         !isValidPin(sda)   || !isValidPin(scl)) {
         request->send(400, "application/json",
                       "{\"error\":\"Invalid GPIO pin number\"}");

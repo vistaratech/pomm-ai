@@ -30,6 +30,9 @@ void   setDeviceName(const String &name);
 String getApPassword();
 
 // --- GPIO pin configuration ---
+// A pin set to PIN_NONE is not used. Only the buzzer can be left out: with no
+// buzzer, nothing plays a sound and the pin is free for something else.
+#define PIN_NONE 255
 uint8_t getPinTouch();
 uint8_t getPinBuzzer();
 uint8_t getPinSDA();

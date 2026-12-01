@@ -222,9 +222,9 @@ void carHorn(bool on) {
     _hornActive = on;
     uint8_t buzzerPin = getPinBuzzer();
     if (on) {
-        tone(buzzerPin, 440); // 440 Hz Car Horn
+        if (buzzerPin != PIN_NONE) tone(buzzerPin, 440); // 440 Hz Car Horn
         displayShowRelayPopup("RC CAR", "📢 HORN ACTIVE!");
-    } else {
+    } else if (buzzerPin != PIN_NONE) {
         noTone(buzzerPin);
     }
 }

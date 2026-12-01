@@ -30,7 +30,8 @@ void reactionApplyRequested(const char *name);
 // Put the previous face back after a reaction when face cycling is off.
 void reactionsTick(unsigned long now);
 
-// GIF player callback: move the head to suit the face now showing.
-void reactionsOnFace(const String &faceFile);
+// GIF player callback: move the head to suit a face that was asked for. Faces
+// that only come up in turn do not move it.
+void reactionsOnFace(const String &faceFile, bool byItself);
 
 #endif // REACTIONS_H

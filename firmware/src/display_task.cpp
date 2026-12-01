@@ -1477,12 +1477,16 @@ void displayTask(void *param) {
                                 _timerAlarmRestoreMute = true;
                                 setBuzzerVolume(getSavedVolume() > 0 ? getSavedVolume() : 100);
                             }
-                            noTone(getPinBuzzer());
-                            rtttl::begin(getPinBuzzer(), TIMER_MELODY);
+                            if (getPinBuzzer() != PIN_NONE) {
+                                noTone(getPinBuzzer());
+                                rtttl::begin(getPinBuzzer(), TIMER_MELODY);
+                            }
                             _timerAlarmStarted = true;
                         } else {
-                            noTone(getPinBuzzer());
-                            rtttl::begin(getPinBuzzer(), TIMER_MELODY);
+                            if (getPinBuzzer() != PIN_NONE) {
+                                noTone(getPinBuzzer());
+                                rtttl::begin(getPinBuzzer(), TIMER_MELODY);
+                            }
                         }
                     }
                 } else if (timerUiTick(now)) {
@@ -1491,8 +1495,10 @@ void displayTask(void *param) {
                             _timerAlarmRestoreMute = true;
                             setBuzzerVolume(getSavedVolume() > 0 ? getSavedVolume() : 100);
                         }
-                        noTone(getPinBuzzer());
-                        rtttl::begin(getPinBuzzer(), TIMER_MELODY);
+                        if (getPinBuzzer() != PIN_NONE) {
+                            noTone(getPinBuzzer());
+                            rtttl::begin(getPinBuzzer(), TIMER_MELODY);
+                        }
                         _timerAlarmStarted = true;
                         servoPlay(SERVO_SHAKE);
                         showText("[ Timer Done! ]", "", "Time's up!", "TAP to dismiss");

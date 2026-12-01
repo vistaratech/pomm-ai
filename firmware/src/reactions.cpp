@@ -159,7 +159,8 @@ void reactionsTick(unsigned long now) {
     _restoreFace = "";
 }
 
-void reactionsOnFace(const String &faceFile) {
+void reactionsOnFace(const String &faceFile, bool byItself) {
+    if (byItself) return;
     const NextMotion motion = _nextMotion;
     _nextMotion = MOTION_NORMAL;
     if (motion == MOTION_SKIP) return;

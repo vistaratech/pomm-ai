@@ -21,8 +21,10 @@ static SemaphoreHandle_t _prefsMutex = NULL;
 #define TZ_IANA_MAX_LEN 64
 
 // GPIO pin defaults (ESP32-C3 Super Mini)
-static uint8_t _pinTouch  = 6;
-static uint8_t _pinBuzzer = 2;
+// The touch sensor is on GPIO 3 and no buzzer is fitted. GPIO 1 and 2 belong to the
+// pan and tilt servos (servo_motion.h).
+static uint8_t _pinTouch  = 3;
+static uint8_t _pinBuzzer = PIN_NONE;
 static uint8_t _pinSDA    = 5;
 static uint8_t _pinSCL    = 4;
 
@@ -128,15 +130,15 @@ void settingsInit() {
     _prefsReady = true;
 
     // Read GPIO pin config first (needed before hardware init)
-    _pinTouch  = _prefs.getUChar("pinTouch",  6);
-    _pinBuzzer = _prefs.getUChar("pinBuzzer", 2);
+    _pinTouch  = _prefs.getUChar("pinTouch",  3);
+    _pinBuzzer = _prefs.getUChar("pinBuzzer", PIN_NONE);
     _pinSDA    = _prefs.getUChar("pinSDA",    5);
     _pinSCL    = _prefs.getUChar("pinSCL",    4);
 
     // If NVS still contains old pins (20, 21, or 1), override and save new wiring
     if (_pinSDA == 20 || _pinSCL == 21 || _pinTouch == 1) {
-        _pinTouch  = 6;
-        _pinBuzzer = 2;
+        _pinTouch  = 3;
+        _pinBuzzer = PIN_NONE;
         _pinSDA    = 5;
         _pinSCL    = 4;
         _prefs.putUChar("pinTouch",  _pinTouch);
@@ -145,7 +147,7 @@ void settingsInit() {
         _prefs.putUChar("pinSCL",    _pinSCL);
     }
 
-    Serial.printf("GPIO pins: touch=%u buzzer=%u sda=%u scl=%u\n",
+    Serial.printf("GPIO pins: touch=%u buzzer=%u sda=%u scl=%u (buzzer 255 = none)\n",
                   _pinTouch, _pinBuzzer, _pinSDA, _pinSCL);
 }
 
@@ -330,7 +332,8 @@ void setBuzzerVolume(uint8_t pct) {
     _buzzerVolume = pct > 100 ? 100 : pct;
 }
 
-uint8_t getBuzzerVolume() { return _buzzerVolume; }
+// Without a buzzer the volume is 0, which also keeps every melody from starting.
+uint8_t getBuzzerVolume() { return _pinBuzzer == PIN_NONE ? 0 : _buzzerVolume; }
 
 uint8_t getSavedVolume() { return _savedVolume; }
 void    setSavedVolume(uint8_t vol) { _savedVolume = vol; }

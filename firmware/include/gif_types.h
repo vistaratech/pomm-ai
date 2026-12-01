@@ -31,6 +31,7 @@ typedef struct {
 //
 #define QGIF_HEADER_SIZE   5
 #define QGIF_MAX_FRAMES    255
+#define QGIF_MAX_FILES     100   // faces listed at most; flash holds about 60
 #define QGIF_FRAME_WIDTH   128
 #define QGIF_FRAME_HEIGHT  64
 #define QGIF_FRAME_SIZE    ((QGIF_FRAME_WIDTH / 8) * QGIF_FRAME_HEIGHT)  // 1024

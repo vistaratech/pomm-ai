@@ -37,6 +37,13 @@
 AsyncWebServer server(80);
 NetWizard      NW(&server);
 
+// A task that does not fit in memory would otherwise be missing without a word.
+static void startTask(TaskFunction_t task, const char *name, uint32_t stack, UBaseType_t priority) {
+    if (xTaskCreate(task, name, stack, NULL, priority, NULL) != pdPASS) {
+        Serial.printf("[BOOT] %s task did not start: out of memory (largest block %u)\n", name, ESP.getMaxAllocHeap());
+    }
+}
+
 // ==========================================================================
 //  Arduino setup()
 // ==========================================================================
@@ -48,7 +55,7 @@ void setup() {
     // 1. NVS + pin config
     settingsInit();
     pinMode(getPinTouch(), INPUT);
-    pinMode(getPinBuzzer(), OUTPUT);
+    if (getPinBuzzer() != PIN_NONE) pinMode(getPinBuzzer(), OUTPUT);
     systemModeInit();
 
     // 2. Display (reconstruct U8G2 with NVS pins)
@@ -75,7 +82,7 @@ void setup() {
     gifPlayerInit(&u8g2);
     gifPlayerSetIdleAnimation(&sys_idle_gif);
 
-    // 5.2. Pan and tilt servos: the head moves whenever the face changes
+    // 5.2. Pan and tilt servos: the head moves with the faces that are asked for
     servoMotionInit();
     autoReactionsInit();
     gifPlayerSetFaceCallback(reactionsOnFace);
@@ -84,7 +91,7 @@ void setup() {
     bleInit();
 
     // 6. Start display task early so boot animation runs while WiFi and server init in parallel
-    xTaskCreate(displayTask, "display", 8192, NULL, 2, NULL);
+    startTask(displayTask, "display", 8192, 2);
 
     // 7. NetWizard (NON_BLOCKING) with MAC-derived AP password
     String apPwd = getApPassword();
@@ -222,8 +229,8 @@ void setup() {
     Serial.println("Web server started");
 
     // 10. Launch network and input tasks
-    xTaskCreate(networkTask, "network", 8192, NULL, 1, NULL);
-    xTaskCreate(inputTask,   "input",   2048, NULL, 3, NULL);
+    startTask(networkTask, "network", 8192, 1);
+    startTask(inputTask,   "input",   2048, 3);
 }
 
 // ==========================================================================
