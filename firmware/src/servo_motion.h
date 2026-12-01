@@ -1,5 +1,5 @@
 // ==========================================================================
-//  PommAI -- Pan servo motion task
+//  PommAI -- Pan and tilt servo motion task
 // ==========================================================================
 #ifndef SERVO_MOTION_H
 #define SERVO_MOTION_H
@@ -11,17 +11,26 @@
 #define SERVO_PAN_LIMIT_DEG    60     // furthest turn each way; protects the head cable
 #define SERVO_PAN_TRIM_DEG     0      // added to every angle so that 0 faces forward
 #define SERVO_PAN_REVERSED     false  // true if the head turns the wrong way
+
+#define SERVO_TILT_PIN         20     // signal wire (free on XIAO and Super Mini)
+#define SERVO_TILT_LIMIT_DEG   25     // furthest tilt up and down; keeps the head off the base
+#define SERVO_TILT_TRIM_DEG    0      // added to every angle so that 0 is level
+#define SERVO_TILT_REVERSED    false  // true if up and down are swapped
+#define SERVO_TILT_HOLD        true   // keep holding at rest, so that the head does not sag
+
 #define SERVO_US_PER_DEG       10.6f  // pulse width per degree (SG90 / MG90S)
 #define SERVO_MAX_DEG_PER_SEC  240    // speed cap; softens current spikes
 
 enum ServoGesture : uint8_t {
     SERVO_CENTER,
     SERVO_PERK,      // small quick acknowledgement
+    SERVO_NOD,       // "yes"
     SERVO_WIGGLE,    // happy
     SERVO_SHAKE,     // "no" / angry
-    SERVO_STARTLE,   // surprised jerk
-    SERVO_DROOP,     // slow turn away and back
-    SERVO_LOOK,      // look to both sides
+    SERVO_STARTLE,   // surprised jerk back
+    SERVO_DROOP,     // head sinks and comes back
+    SERVO_YAWN,      // slow stretch up, then down
+    SERVO_LOOK,      // look up to both sides
     SERVO_PEEK,      // long look to one side
     SERVO_SCAN,      // full sweep
     SERVO_SWAY,      // gentle rocking
@@ -30,16 +39,22 @@ enum ServoGesture : uint8_t {
     SERVO_DOUBLE,    // double take
     SERVO_DANCE,     // rhythmic turns
     SERVO_BUZZ,      // restless zigzag
-    SERVO_LAUGH,     // quick chuckle
+    SERVO_LAUGH,     // quick bobbing chuckle
+    SERVO_TEST,      // each axis on its own, for checking the wiring
     SERVO_GESTURE_COUNT
 };
 
-// Attach the servo, face forward and start the motion task.
-// Leaves the servo disabled if its pin is already used by something else.
+// Attach the servos, face forward and start the motion task. A servo whose pin
+// is already used by something else is left out; the other one still works.
 void servoMotionInit();
 
-// True while the servo is attached and head movement is switched on.
+// True while head movement is switched on and at least one servo is attached.
 bool servoMotionReady();
+
+// Whether each servo's output was set up. This cannot tell whether a servo is
+// really connected: hobby servos send nothing back.
+bool servoPanAttached();
+bool servoTiltAttached();
 
 // Switch head movement on or off. Off returns the head to the centre.
 void servoMotionSetEnabled(bool enabled);
@@ -47,7 +62,8 @@ void servoMotionSetEnabled(bool enabled);
 // All of these are safe to call from any task and return immediately.
 // A new command smoothly takes over from the one in progress.
 void servoPlay(ServoGesture gesture);
-void servoLookAt(int deg);                    // turn to an angle and stay there
+void servoLookAt(int pan, int tilt);          // turn there and stay
+void servoLookPan(int pan);                   // same, leaving the tilt where it is
 void servoOnFace(const String &faceFile);     // play the gesture for a face, if it has one
 
 #endif // SERVO_MOTION_H

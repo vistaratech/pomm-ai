@@ -75,7 +75,7 @@ void setup() {
     gifPlayerInit(&u8g2);
     gifPlayerSetIdleAnimation(&sys_idle_gif);
 
-    // 5.2. Pan servo: the head moves whenever the face changes
+    // 5.2. Pan and tilt servos: the head moves whenever the face changes
     servoMotionInit();
     autoReactionsInit();
     gifPlayerSetFaceCallback(reactionsOnFace);

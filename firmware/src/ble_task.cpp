@@ -52,7 +52,8 @@ void bleSetLed(bool on) {
 }
 
 // Send a reply that may not fit in one notification (the size limit depends on
-// the phone). Goes out in pieces; the newline marks the end.
+// the phone). Goes out in pieces; the newline marks the end. The web pages rely
+// on every piece but the last being exactly this long.
 static void bleNotifyLong(const String &msg) {
     const size_t PIECE = 160;
     const String line = msg + "\n";
@@ -199,6 +200,8 @@ static void handleCommand(const String &cmd) {
         saveSettings();
         displayShowRobotFace();
         bleNotify("OK:FACE");
+    } else if (trimmed.startsWith("TIMER:") && trimmed.indexOf(':', 6) > 0) {
+        homeRelayProcessCommand(trimmed);   // TIMER:<relay>:<seconds>
     } else if (trimmed.startsWith("TIMER:")) {
         uint32_t sec = trimmed.substring(6).toInt();
         if (sec > 0) {

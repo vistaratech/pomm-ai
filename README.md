@@ -42,17 +42,20 @@ PommAI (பொம்மை) is a compact, autonomous desktop AI companion robot 
 | **Power Input** | Native USB Type-C | Continuous desktop USB power or 3.7V LiPo battery |
 | **Touch Sensor** | TTP223 Capacitive Touch Module | Head touch detection |
 | **Audio** | Passive Buzzer (GPIO 2) | Sound effects, chimes, and timer alarms |
-| **Pan Servo** | SG90 / MG90S positional servo (GPIO 3) | Turns the head with each expression |
+| **Pan Servo** | SG90 / MG90S positional servo (GPIO 3) | Turns the head left and right |
+| **Tilt Servo** | SG90 / MG90S positional servo (GPIO 20) | Tilts the head up and down |
 
-### Pan servo wiring
+### Servo wiring
 
-| Servo wire | Connect to |
-| :--- | :--- |
-| Signal (orange / yellow) | GPIO 3 |
-| Power (red) | 5V, **not** 3.3V, with a 470 µF or larger capacitor next to the servo |
-| Ground (brown / black) | GND, shared with the ESP32-C3 |
+| Servo wire | Pan (left and right) | Tilt (up and down) |
+| :--- | :--- | :--- |
+| Signal (orange / yellow) | GPIO 3 | GPIO 20 (XIAO: D7) |
+| Power (red) | 5V, **not** 3.3V | 5V, **not** 3.3V |
+| Ground (brown / black) | GND, shared with the ESP32-C3 | GND, shared with the ESP32-C3 |
 
-Use a positional (180°) servo; a continuous-rotation servo cannot hold an angle.
+Put a 470 µF or larger capacitor across 5V and GND next to the servos, and use a supply that can give at least 2 A. Use positional (180°) servos; a continuous-rotation servo cannot hold an angle.
+
+**If one axis does not move**, send `SERVO:STATUS` and then `SERVO:TEST`, which moves pan alone and then tilt alone. If the status says `ready` but the servo stays still, check its signal wire, 5V and ground, or swap the two servo plugs: if the fault follows the servo, the servo is faulty; if it stays with the axis, it is the wiring or pin.
 
 ### Head motion and reactions
 
@@ -60,8 +63,11 @@ Send these over Bluetooth or USB serial (115200 baud, newline-terminated):
 
 | Command | Effect |
 | :--- | :--- |
-| `SERVO:CENTER` | Face forward |
-| `SERVO:30` | Turn to an angle, from -60 to 60 degrees |
+| `SERVO:CENTER` | Face forward and level |
+| `SERVO:30,10` | Turn to pan 30 and tilt 10: pan from -60 to 60, tilt from -25 (down) to 25 (up) |
+| `SERVO:30` | Pan only, keeping the tilt |
+| `SERVO:TEST` | Move pan alone, then tilt alone |
+| `SERVO:STATUS` | Show each servo's pin and whether its output is set up |
 | `REACT:happy` | Play a face, head motion and sound together |
 | `REACT:RANDOM` | Pick one that suits the current personality |
 | `REACT:LIST` | List every reaction name (37 of them) |
@@ -93,9 +99,11 @@ One file, [`web_ui/reactions.html`](web_ui/reactions.html), works in three ways:
 - **Bluetooth or USB:** open the file in Chrome or Edge on a computer.
 - **No robot:** open the file and choose *Try without a robot*.
 
-It is built into the firmware, so upload the firmware again after editing it.
+The web companion in `web/` has the same controls on its **Reactions** screen, over Bluetooth or USB. Drag the robot's head there to move the real one.
 
-- **Pin, travel limit, centre trim and direction:** `firmware/src/servo_motion.h`
+`reactions.html` is built into the firmware, so upload the firmware again after editing it.
+
+- **Pins, travel limits, centre trims and directions:** `firmware/src/servo_motion.h`
 - **Gestures, and which face uses which:** `firmware/src/servo_motion.cpp`
 - **Reactions and their sounds:** `firmware/src/reactions.cpp`
 - **Automatic triggers, moods and default settings:** `firmware/src/auto_reactions.cpp`
@@ -113,7 +121,7 @@ PommAI/
 │   ├── src/
 │   │   ├── ble_task.cpp      # Bluetooth Low Energy service & commands
 │   │   ├── display_task.cpp  # FreeRTOS display state machine & face selector
-│   │   ├── servo_motion.cpp  # Pan servo task, gestures & face-to-gesture map
+│   │   ├── servo_motion.cpp  # Pan and tilt servo task, gestures & face-to-gesture map
 │   │   ├── reactions.cpp     # Named reactions (face + head motion + sound)
 │   │   ├── auto_reactions.cpp # Reactions that need no touch
 │   │   ├── reactions_api.cpp # Reaction commands for Wi-Fi, Bluetooth and USB
