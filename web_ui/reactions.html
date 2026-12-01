@@ -182,13 +182,20 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
 
       <fieldset class="card" data-live disabled>
         <h2>Head</h2>
-        <label class="switch"><span>Head movement<small>When off, the servo stays still</small></span><input type="checkbox" role="switch" data-key="mov"></label>
+        <label class="switch"><span>Head movement<small>When off, the servos stay still</small></span><input type="checkbox" role="switch" data-key="mov"></label>
         <div class="field">
-          <label for="pan"><span>Turn to</span><output id="panOut">0°</output></label>
+          <label for="pan"><span>Left and right</span><output id="panOut">0°</output></label>
           <input type="range" id="pan" min="-60" max="60" step="1" value="0">
         </div>
-        <button type="button" id="center" style="margin-top:8px">Face forward</button>
-        <p class="note" id="servoNote" style="margin-top:10px" hidden>The servo is not available. Its pin may be in use by something else.</p>
+        <div class="field" id="tiltField">
+          <label for="tilt"><span>Up and down</span><output id="tiltOut">0°</output></label>
+          <input type="range" id="tilt" min="-25" max="25" step="1" value="0">
+        </div>
+        <div class="row" style="margin-top:8px">
+          <button type="button" id="center">Face forward</button>
+          <button type="button" id="axisTest">Test each servo</button>
+        </div>
+        <p class="note" id="servoNote" style="margin-top:10px" hidden></p>
       </fieldset>
 
       <section class="card">
@@ -298,14 +305,23 @@ class LineLink {
       this.write(c).catch(e => this.waiting && this.waiting.fail(e));
     });
   }
-  receive(text) {
+  // USB: lines, in pieces of any size.
+  stream(text) {
     this.buffer += text;
     const lines = this.buffer.split('\n');
     this.buffer = lines.pop();
     lines.forEach(l => this.line(l.trim()));
-    // Some older messages have no newline: take what is left after a pause.
-    clearTimeout(this.flush);
-    if (this.buffer) this.flush = setTimeout(() => { const l = this.buffer.trim(); this.buffer = ''; this.line(l); }, 400);
+  }
+  // Bluetooth: long replies come in parts and end with a newline; other
+  // messages, such as PONG, are complete without one.
+  message(text) {
+    const last = text.endsWith('\n');
+    if (text.startsWith('EVENT:') || (!last && text.length !== PIECE)) { this.line(text.trim()); return; }
+    this.buffer += text;
+    if (!last) return;
+    const l = this.buffer.trim();
+    this.buffer = '';
+    this.line(l);
   }
   line(l) {
     if (l.startsWith('EVENT:REACT:')) {
@@ -321,6 +337,7 @@ class LineLink {
   }
 }
 
+const PIECE = 160;   // size of a part of a long reply, as in ble_task.cpp
 const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
 class BleLink extends LineLink {
   label = 'Bluetooth';
@@ -333,12 +350,12 @@ class BleLink extends LineLink {
     const service = await (await device.gatt.connect()).getPrimaryService(NUS);
     link.rx = await service.getCharacteristic(NUS.replace('0001', '0002'));
     const tx = await service.getCharacteristic(NUS.replace('0001', '0003'));
-    const decoder = new TextDecoder();
-    tx.addEventListener('characteristicvaluechanged', e => link.receive(decoder.decode(e.target.value, { stream:true })));
+    tx.addEventListener('characteristicvaluechanged', e => link.message(new TextDecoder().decode(e.target.value)));
     await tx.startNotifications();
     return link;
   }
   async write(c) {
+    this.buffer = '';   // drop what is left of a reply that never finished
     const data = new TextEncoder().encode(c);
     if (this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(data);
     else await this.rx.writeValue(data);
@@ -362,7 +379,7 @@ class UsbLink extends LineLink {
       for (;;) {
         const { value, done } = await this.reader.read();
         if (done) break;
-        this.receive(decoder.decode(value, { stream:true }));
+        this.stream(decoder.decode(value, { stream:true }));
       }
     } catch (e) { /* unplugged */ }
     this.lost();
@@ -380,7 +397,7 @@ class UsbLink extends LineLink {
 // Stands in for the robot so that the page can be explored without one.
 class DemoLink {
   label = 'Demo';
-  s = { on:1, snd:0, mov:1, trg:63, sty:1, gap:90, lon:10, q:1, qs:23, qe:7, qnow:0, srv:1, lim:60 };
+  s = { on:1, snd:0, mov:1, trg:63, sty:1, gap:90, lon:10, q:1, qs:23, qe:7, qnow:0, srv:1, lim:60, tlt:25 };
   async command(c) {
     await new Promise(r => setTimeout(r, 60));
     if (c === 'REACT:LIST') return 'REACTIONS:' + Object.keys(INFO).join(',');
@@ -393,7 +410,7 @@ class DemoLink {
     }
     if (c.startsWith('SERVO:')) {
       if (!this.s.mov) return 'ERR:SERVO_OFF';
-      return 'OK:SERVO:' + (parseInt(c.slice(6), 10) || 0);
+      return 'OK:' + c;
     }
     if (c.startsWith('AUTO:SET:')) {
       Object.assign(this.s, JSON.parse(c.slice(9)));
@@ -514,10 +531,17 @@ function drawSettings() {
   $('qs').value = settings.qs;
   $('qe').value = settings.qe;
   $('quietNote').textContent = settings.qnow ? 'Quiet right now' : 'No automatic movement or sound';
-  const lim = settings.lim || 60;
+  const lim = settings.lim || 60, tlim = settings.tlt || 0;
   $('pan').min = -lim; $('pan').max = lim;
-  $('pan').disabled = $('center').disabled = !settings.mov;
-  $('servoNote').hidden = !(settings.mov && settings.srv === 0);
+  $('tilt').min = -tlim; $('tilt').max = tlim;
+  $('tiltField').hidden = !tlim;
+  $('axisTest').hidden = settings.tlt === undefined;   // firmware without the tilt axis
+  $('pan').disabled = $('tilt').disabled = $('center').disabled = $('axisTest').disabled = !settings.mov;
+  const note = !settings.mov ? '' : settings.srv === 0 ? 'The servos are not available. Their pins may be in use by something else.'
+    : settings.tlt === undefined ? 'This robot\'s firmware has no up and down axis. Upload the newest firmware to use it.'
+    : !tlim ? 'The up and down servo is not available. Its pin may be in use by something else.' : '';
+  $('servoNote').textContent = note;
+  $('servoNote').hidden = !note;
 }
 
 // ---------------------------------------------------------------- reactions
@@ -582,25 +606,27 @@ function showLast(name, why, ago) {
 }
 
 let wiggleTimers = [];
-function turnHead(deg) { $('head').style.transform = 'rotateY(' + deg + 'deg)'; }
-function faceForward() {      // reactions finish facing forward, so the slider follows
-  turnHead(0);
-  $('pan').value = 0;
-  $('panOut').textContent = '0°';
+function turnHead(pan, tilt) { $('head').style.transform = 'rotateY(' + pan + 'deg) rotateX(' + tilt + 'deg)'; }
+function faceForward() {      // reactions finish facing forward, so the sliders follow
+  turnHead(0, 0);
+  $('pan').value = $('tilt').value = 0;
+  $('panOut').textContent = $('tiltOut').textContent = '0°';
 }
 function wiggle() {
   faceForward();
   wiggleTimers.forEach(clearTimeout);
-  wiggleTimers = settings.mov === 0 ? [] : [[18, 0], [-18, 260], [0, 520]].map(([d, at]) => setTimeout(turnHead, at, d));
+  wiggleTimers = settings.mov === 0 ? [] : [[18, 8, 0], [-18, 8, 260], [0, 0, 520]].map(([p, t, at]) => setTimeout(turnHead, at, p, t));
 }
 
 // ---------------------------------------------------------------- head
 let panBusy = false, panNext = null;
-function pan(deg) {
+function aim() {
+  const p = +$('pan').value, t = +$('tilt').value;
   wiggleTimers.forEach(clearTimeout);
-  turnHead(deg);
-  $('panOut').textContent = deg + '°';
-  panNext = deg;
+  turnHead(p, t);
+  $('panOut').textContent = p + '°';
+  $('tiltOut').textContent = t + '°';
+  panNext = settings.tlt ? p + ',' + t : '' + p;
   if (panBusy) return;         // the newest position goes out when this one returns
   panBusy = true;
   (async () => {
@@ -678,8 +704,17 @@ $('gap').oninput = () => change({ gap: GAPS[$('gap').value] });
 $('lonely').onchange = () => change({ lon: +$('lonely').value });
 $('qs').onchange = () => change({ qs: +$('qs').value });
 $('qe').onchange = () => change({ qe: +$('qe').value });
-$('pan').oninput = () => pan(+$('pan').value);
-$('center').onclick = () => { $('pan').value = 0; pan(0); };
+$('pan').oninput = $('tilt').oninput = aim;
+$('center').onclick = () => { $('pan').value = $('tilt').value = 0; aim(); };
+$('axisTest').onclick = () => {
+  faceForward();
+  attempt(send('SERVO:TEST').then(() => {
+    toast('Left and right first, then up and down');
+    const steps = [[30, 0, 0], [-30, 0, 700], [0, 0, 1800], [0, 15, 3000], [0, -15, 3700], [0, 0, 4800]];
+    wiggleTimers.forEach(clearTimeout);
+    wiggleTimers = steps.map(([p, t, at]) => setTimeout(turnHead, at, p, t));
+  }));
+};
 $('btnRandom').onclick = () => react('random');
 $('disconnect').onclick = detach;
 $('btnBle').onclick = () => connectWith(BleLink.open);

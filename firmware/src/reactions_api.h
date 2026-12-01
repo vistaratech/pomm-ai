@@ -10,8 +10,11 @@
 //   REACT:<name>      perform a reaction      -> OK:REACT:<name>
 //   REACT:RANDOM      pick one to suit the style
 //   REACT:LIST        list the names          -> REACTIONS:hello,wave,...
-//   SERVO:<degrees>   turn the head           -> OK:SERVO:<degrees>
-//   SERVO:CENTER      face forward
+//   SERVO:<pan>,<tilt>  turn the head         -> OK:SERVO:<pan>,<tilt>
+//   SERVO:<pan>       turn, keeping the tilt  -> OK:SERVO:<pan>
+//   SERVO:CENTER      face forward and level
+//   SERVO:TEST        move pan alone, then tilt alone
+//   SERVO:STATUS      pins and whether each output is set up
 //   AUTO:GET          settings and status     -> AUTO:{json}
 //   AUTO:SET:{json}   change some settings    -> AUTO:{json}
 //

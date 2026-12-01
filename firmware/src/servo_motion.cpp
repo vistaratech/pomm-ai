@@ -1,5 +1,5 @@
 // ==========================================================================
-//  PommAI -- Pan servo motion task implementation
+//  PommAI -- Pan and tilt servo motion task implementation
 // ==========================================================================
 #include "servo_motion.h"
 #include "settings.h"
@@ -10,10 +10,11 @@
 #include <freertos/task.h>
 #include <esp_random.h>
 
-// Channel 4 runs on LEDC timer 2. tone() takes the lowest free channel, so
-// leaving the choice to ledcAttach() can put the servo on the buzzer's timer,
+// Channels 4 and 5 share LEDC timer 2. tone() takes the lowest free channel, so
+// leaving the choice to ledcAttach() can put a servo on the buzzer's timer,
 // and every note would then change the servo frequency.
-#define SERVO_LEDC_CHANNEL  4
+#define SERVO_PAN_CHANNEL   4
+#define SERVO_TILT_CHANNEL  5
 #define SERVO_FREQ_HZ       50
 #define SERVO_RES_BITS      14
 #define SERVO_TICK_MS       20
@@ -22,32 +23,37 @@
 #define SERVO_MAX_KEYS      8
 
 // ==========================================================================
-//  Gestures: go to this angle over this many ms (same angle again = pause)
+//  Gestures: { pan, tilt, ms } = move there over this long. The same angles
+//  again are a pause. Pan is mirrored at random; tilt is positive upwards.
 //  Order must match ServoGesture. Unused entries have ms == 0 and end the list.
 // ==========================================================================
 
 struct Keyframe {
-    int8_t   deg;
+    int8_t   pan;
+    int8_t   tilt;
     uint16_t ms;
 };
 
 static const Keyframe GESTURES[][SERVO_MAX_KEYS] = {
-    /* CENTER  */ { { 0, 500 } },
-    /* PERK    */ { { 10, 150 }, { 0, 250 } },
-    /* WIGGLE  */ { { 20, 200 }, { -20, 300 }, { 15, 250 }, { 0, 200 } },
-    /* SHAKE   */ { { 30, 200 }, { -30, 300 }, { 30, 300 }, { -30, 300 }, { 0, 250 } },
-    /* STARTLE */ { { 25, 120 }, { 20, 300 }, { 0, 600 } },
-    /* DROOP   */ { { -15, 1200 }, { -15, 1500 }, { 0, 1200 } },
-    /* LOOK    */ { { 25, 500 }, { 25, 700 }, { -25, 800 }, { -25, 500 }, { 0, 500 } },
-    /* PEEK    */ { { 45, 900 }, { 45, 800 }, { 0, 700 } },
-    /* SCAN    */ { { 50, 1000 }, { -50, 1800 }, { 0, 1000 } },
-    /* SWAY    */ { { 15, 600 }, { -15, 1000 }, { 15, 1000 }, { 0, 600 } },
-    /* GLANCE  */ { { 12, 300 }, { 12, 700 }, { 0, 350 } },
-    /* TREMBLE */ { { 6, 80 }, { -6, 100 }, { 6, 100 }, { -6, 100 }, { 6, 100 }, { -6, 100 }, { 0, 100 } },
-    /* DOUBLE  */ { { 20, 500 }, { 20, 300 }, { -8, 180 }, { -8, 700 }, { 0, 300 } },
-    /* DANCE   */ { { 25, 300 }, { -25, 350 }, { 25, 350 }, { -25, 350 }, { 15, 250 }, { -15, 250 }, { 0, 250 } },
-    /* BUZZ    */ { { 15, 180 }, { 5, 120 }, { 25, 200 }, { 12, 150 }, { 35, 250 }, { -10, 400 }, { 0, 250 } },
-    /* LAUGH   */ { { 8, 110 }, { -8, 140 }, { 8, 140 }, { -8, 140 }, { 8, 140 }, { -8, 140 }, { 0, 120 } },
+    /* CENTER  */ { { 0, 0, 500 } },
+    /* PERK    */ { { 10, 8, 150 }, { 0, 0, 250 } },
+    /* NOD     */ { { 0, -14, 200 }, { 0, 8, 220 }, { 0, -14, 220 }, { 0, 6, 200 }, { 0, 0, 200 } },
+    /* WIGGLE  */ { { 20, 8, 200 }, { -20, 8, 300 }, { 15, 8, 250 }, { 0, 0, 200 } },
+    /* SHAKE   */ { { 30, -6, 200 }, { -30, -6, 300 }, { 30, -6, 300 }, { -30, -6, 300 }, { 0, 0, 250 } },
+    /* STARTLE */ { { 12, 18, 120 }, { 10, 18, 350 }, { 0, 0, 600 } },
+    /* DROOP   */ { { -10, -18, 1200 }, { -10, -18, 1500 }, { 0, 0, 1200 } },
+    /* YAWN    */ { { 0, 18, 900 }, { 0, 18, 700 }, { 0, -12, 900 }, { 0, 0, 700 } },
+    /* LOOK    */ { { 25, 12, 500 }, { 25, 12, 700 }, { -25, 12, 800 }, { -25, 12, 500 }, { 0, 0, 500 } },
+    /* PEEK    */ { { 45, -8, 900 }, { 45, 8, 800 }, { 0, 0, 700 } },
+    /* SCAN    */ { { 50, -6, 1000 }, { -50, 8, 1800 }, { 0, 0, 1000 } },
+    /* SWAY    */ { { 15, 8, 600 }, { -15, -6, 1000 }, { 15, 8, 1000 }, { 0, 0, 600 } },
+    /* GLANCE  */ { { 12, 5, 300 }, { 12, 5, 700 }, { 0, 0, 350 } },
+    /* TREMBLE */ { { 6, -4, 80 }, { -6, -6, 100 }, { 6, -4, 100 }, { -6, -6, 100 }, { 6, -4, 100 }, { -6, -6, 100 }, { 0, 0, 100 } },
+    /* DOUBLE  */ { { 20, 0, 500 }, { 20, 0, 300 }, { -8, 12, 180 }, { -8, 12, 700 }, { 0, 0, 300 } },
+    /* DANCE   */ { { 25, 10, 300 }, { -25, -10, 350 }, { 25, 10, 350 }, { -25, -10, 350 }, { 15, 6, 250 }, { -15, -6, 250 }, { 0, 0, 250 } },
+    /* BUZZ    */ { { 15, 8, 180 }, { 5, -5, 120 }, { 25, 10, 200 }, { 12, -5, 150 }, { 35, 8, 250 }, { -10, 0, 400 }, { 0, 0, 250 } },
+    /* LAUGH   */ { { 4, 8, 110 }, { -4, -6, 140 }, { 4, 8, 140 }, { -4, -6, 140 }, { 4, 8, 140 }, { -4, -6, 140 }, { 0, 0, 120 } },
+    /* TEST    */ { { 30, 0, 700 }, { -30, 0, 1100 }, { 0, 0, 700 }, { 0, 0, 500 }, { 0, 15, 700 }, { 0, -15, 1100 }, { 0, 0, 700 } },
 };
 static_assert(sizeof(GESTURES) / sizeof(GESTURES[0]) == SERVO_GESTURE_COUNT,
               "GESTURES must have one row per ServoGesture");
@@ -83,8 +89,8 @@ static const FaceGesture FACE_GESTURES[] = {
     { "emotion_shocked",   SERVO_STARTLE },
     { "action_shake",      SERVO_SHAKE   },
     { "action_wave",       SERVO_WIGGLE  },
-    { "action_nod",        SERVO_PERK    },
-    { "action_yawn",       SERVO_DROOP   },
+    { "action_nod",        SERVO_NOD     },
+    { "action_yawn",       SERVO_YAWN    },
     { "action_roll_eyes",  SERVO_LOOK    },
     { "action_pingpong",   SERVO_LOOK    },
     { "action_equalizer",  SERVO_DANCE   },
@@ -109,53 +115,92 @@ static const FaceGesture FACE_GESTURES[] = {
 //  Motion task
 // ==========================================================================
 
+#define KEEP_ANGLE 127   // in a command: leave this axis where it is
+
 struct ServoCommand {
-    bool         lookAt;    // true: turn to deg and stay; false: play gesture
+    bool         lookAt;    // true: turn to pan, tilt and stay; false: play gesture
     ServoGesture gesture;
-    int8_t       deg;
+    int8_t       pan;
+    int8_t       tilt;
 };
 
-static QueueHandle_t _queue = nullptr;   // length 1: the newest command wins
-static float         _pos   = 0;         // current angle, owned by servoTask
-static volatile bool _enabled = true;
+struct Pose {
+    float pan;
+    float tilt;
+};
 
-static void writeAngle(float deg) {
-    deg += SERVO_PAN_TRIM_DEG;
-    deg = constrain(deg, (float)-SERVO_PAN_LIMIT_DEG, (float)SERVO_PAN_LIMIT_DEG);
-    if (SERVO_PAN_REVERSED) deg = -deg;
+static QueueHandle_t _queue   = nullptr;   // length 1: the newest command wins
+static Pose          _pos     = { 0, 0 };  // current angles, owned by servoTask
+static volatile bool _enabled = true;
+static bool          _panOn   = false;     // set once, before the task starts
+static bool          _tiltOn  = false;
+
+static void writeServo(uint8_t pin, float deg, int limit, int trim, bool reversed) {
+    deg = constrain(deg + trim, (float)-limit, (float)limit);
+    if (reversed) deg = -deg;
     float us = 1500.0f + deg * SERVO_US_PER_DEG;
     float periodUs = 1000000.0f / SERVO_FREQ_HZ;
-    ledcWrite(SERVO_PAN_PIN, (uint32_t)(us * (1 << SERVO_RES_BITS) / periodUs));
+    ledcWrite(pin, (uint32_t)(us * (1 << SERVO_RES_BITS) / periodUs));
 }
 
-// Ease to an angle. Returns true, with the new command in cmd, if interrupted.
-static bool moveTo(float target, uint32_t ms, ServoCommand &cmd) {
-    const float from = _pos;
-    const uint32_t minMs = (uint32_t)(fabsf(target - from) * 1000.0f / SERVO_MAX_DEG_PER_SEC);
+static void writePose(const Pose &p) {
+    if (_panOn) {
+        writeServo(SERVO_PAN_PIN, p.pan, SERVO_PAN_LIMIT_DEG, SERVO_PAN_TRIM_DEG, SERVO_PAN_REVERSED);
+    }
+    if (_tiltOn) {
+        writeServo(SERVO_TILT_PIN, p.tilt, SERVO_TILT_LIMIT_DEG, SERVO_TILT_TRIM_DEG, SERVO_TILT_REVERSED);
+    }
+}
+
+// At rest: stop the pulses so that the servos do not buzz or heat up
+static void relax() {
+    if (_panOn) ledcWrite(SERVO_PAN_PIN, 0);
+    if (_tiltOn && !SERVO_TILT_HOLD) ledcWrite(SERVO_TILT_PIN, 0);
+}
+
+// Ease both axes there together. Returns true, with the new command in cmd, if
+// interrupted.
+static bool moveTo(Pose target, uint32_t ms, ServoCommand &cmd) {
+    const Pose  from   = _pos;
+    const float dPan   = target.pan - from.pan;
+    const float dTilt  = target.tilt - from.tilt;
+    const float widest = fabsf(dPan) > fabsf(dTilt) ? fabsf(dPan) : fabsf(dTilt);
+    const uint32_t minMs = (uint32_t)(widest * 1000.0f / SERVO_MAX_DEG_PER_SEC);
     if (ms < minMs) ms = minMs;
 
     const uint32_t start = millis();
     uint32_t t;
     while ((t = millis() - start) < ms) {
-        float x = (float)t / ms;
-        _pos = from + (target - from) * x * x * (3.0f - 2.0f * x);
-        writeAngle(_pos);
+        const float x    = (float)t / ms;
+        const float ease = x * x * (3.0f - 2.0f * x);
+        _pos = { from.pan + dPan * ease, from.tilt + dTilt * ease };
+        writePose(_pos);
         if (xQueueReceive(_queue, &cmd, pdMS_TO_TICKS(SERVO_TICK_MS)) == pdTRUE) return true;
     }
     _pos = target;
-    writeAngle(_pos);
+    writePose(_pos);
     return false;
 }
 
 // Returns true if a newer command arrived and cmd now holds it.
 static bool runCommand(ServoCommand &cmd) {
-    if (cmd.lookAt) return moveTo(cmd.deg, 300, cmd);
+    if (cmd.lookAt) {
+        Pose target = { cmd.pan == KEEP_ANGLE ? _pos.pan : (float)cmd.pan,
+                        cmd.tilt == KEEP_ANGLE ? _pos.tilt : (float)cmd.tilt };
+        return moveTo(target, 300, cmd);
+    }
 
     // Vary the side and size each time so that it never looks mechanical
-    const float size = (85 + esp_random() % 26) / 100.0f * ((esp_random() & 1) ? 1 : -1);
+    float size = 1.0f;
+    float side = 1.0f;
+    if (cmd.gesture != SERVO_TEST) {
+        size = (85 + esp_random() % 26) / 100.0f;
+        side = (esp_random() & 1) ? 1.0f : -1.0f;
+    }
     const Keyframe *keys = GESTURES[cmd.gesture];
     for (uint8_t i = 0; i < SERVO_MAX_KEYS && keys[i].ms > 0; i++) {
-        if (moveTo(keys[i].deg * size, keys[i].ms, cmd)) return true;
+        Pose target = { keys[i].pan * size * side, keys[i].tilt * size };
+        if (moveTo(target, keys[i].ms, cmd)) return true;
     }
     return false;
 }
@@ -167,8 +212,7 @@ static void servoTask(void *param) {
     for (;;) {
         if (!interrupted &&
             xQueueReceive(_queue, &cmd, pdMS_TO_TICKS(SERVO_SETTLE_MS)) != pdTRUE) {
-            // At rest: stop the pulses so the servo does not buzz or heat up
-            ledcWrite(SERVO_PAN_PIN, 0);
+            relax();
             xQueueReceive(_queue, &cmd, portMAX_DELAY);
         }
         interrupted = runCommand(cmd);
@@ -179,60 +223,74 @@ static void servoTask(void *param) {
 //  Public API
 // ==========================================================================
 
-void servoMotionInit() {
+static bool attachServo(const char *name, uint8_t pin, uint8_t channel) {
     const uint8_t used[] = { getPinTouch(), getPinBuzzer(), getPinSDA(), getPinSCL(),
                              RELAY_1_PIN, RELAY_2_PIN };
-    for (uint8_t pin : used) {
-        if (pin == SERVO_PAN_PIN) {
-            Serial.printf("[SERVO] Disabled: GPIO %d is already in use\n", SERVO_PAN_PIN);
-            return;
+    for (uint8_t u : used) {
+        if (u == pin) {
+            Serial.printf("[SERVO] %s off: GPIO %u is already in use\n", name, pin);
+            return false;
         }
     }
-    if (!ledcAttachChannel(SERVO_PAN_PIN, SERVO_FREQ_HZ, SERVO_RES_BITS, SERVO_LEDC_CHANNEL)) {
-        Serial.println("[SERVO] Disabled: PWM attach failed");
-        return;
+    if (!ledcAttachChannel(pin, SERVO_FREQ_HZ, SERVO_RES_BITS, channel)) {
+        Serial.printf("[SERVO] %s off: PWM attach failed on GPIO %u\n", name, pin);
+        return false;
     }
-    writeAngle(0);
+    Serial.printf("[SERVO] %s ready on GPIO %u\n", name, pin);
+    return true;
+}
+
+void servoMotionInit() {
+    static_assert(SERVO_PAN_PIN != SERVO_TILT_PIN, "pan and tilt need their own pins");
+
+    _panOn  = attachServo("Pan", SERVO_PAN_PIN, SERVO_PAN_CHANNEL);
+    _tiltOn = attachServo("Tilt", SERVO_TILT_PIN, SERVO_TILT_CHANNEL);
+    if (!_panOn && !_tiltOn) return;
+    writePose(_pos);
 
     QueueHandle_t queue = xQueueCreate(1, sizeof(ServoCommand));
     if (!queue) {
-        Serial.println("[SERVO] Disabled: out of memory");
+        Serial.println("[SERVO] Off: out of memory");
         return;
     }
     _queue = queue;
     if (xTaskCreate(servoTask, "servo", 3072, NULL, 3, NULL) != pdPASS) {
         _queue = nullptr;
         vQueueDelete(queue);
-        Serial.println("[SERVO] Disabled: could not start task");
-        return;
+        Serial.println("[SERVO] Off: could not start task");
     }
-    Serial.printf("[SERVO] Pan servo ready on GPIO %d\n", SERVO_PAN_PIN);
 }
 
-bool servoMotionReady() { return _queue != nullptr && _enabled; }
+bool servoMotionReady()  { return _queue != nullptr && _enabled; }
+bool servoPanAttached()  { return _panOn; }
+bool servoTiltAttached() { return _tiltOn; }
 
-static void sendGesture(ServoGesture gesture) {
-    if (!_queue) return;
-    ServoCommand cmd = { false, gesture, 0 };
-    xQueueOverwrite(_queue, &cmd);
+static void sendCommand(const ServoCommand &cmd) {
+    if (_queue) xQueueOverwrite(_queue, &cmd);
 }
 
 void servoMotionSetEnabled(bool enabled) {
     if (enabled == _enabled) return;
     _enabled = enabled;
-    if (!enabled) sendGesture(SERVO_CENTER);
+    if (!enabled) sendCommand({ false, SERVO_CENTER, 0, 0 });
 }
 
 void servoPlay(ServoGesture gesture) {
     if (!_enabled || gesture >= SERVO_GESTURE_COUNT) return;
-    sendGesture(gesture);
+    sendCommand({ false, gesture, 0, 0 });
 }
 
-void servoLookAt(int deg) {
+void servoLookAt(int pan, int tilt) {
     if (!servoMotionReady()) return;
-    deg = constrain(deg, -SERVO_PAN_LIMIT_DEG, SERVO_PAN_LIMIT_DEG);
-    ServoCommand cmd = { true, SERVO_CENTER, (int8_t)deg };
-    xQueueOverwrite(_queue, &cmd);
+    pan  = constrain(pan, -SERVO_PAN_LIMIT_DEG, SERVO_PAN_LIMIT_DEG);
+    tilt = constrain(tilt, -SERVO_TILT_LIMIT_DEG, SERVO_TILT_LIMIT_DEG);
+    sendCommand({ true, SERVO_CENTER, (int8_t)pan, (int8_t)tilt });
+}
+
+void servoLookPan(int pan) {
+    if (!servoMotionReady()) return;
+    pan = constrain(pan, -SERVO_PAN_LIMIT_DEG, SERVO_PAN_LIMIT_DEG);
+    sendCommand({ true, SERVO_CENTER, (int8_t)pan, KEEP_ANGLE });
 }
 
 void servoOnFace(const String &faceFile) {

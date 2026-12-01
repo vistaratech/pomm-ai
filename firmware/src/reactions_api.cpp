@@ -27,6 +27,7 @@ static String settingsReply() {
     doc["qnow"] = st.quietNow ? 1 : 0;
     doc["srv"]  = servoMotionReady() ? 1 : 0;
     doc["lim"]  = SERVO_PAN_LIMIT_DEG;
+    doc["tlt"]  = servoTiltAttached() ? SERVO_TILT_LIMIT_DEG : 0;   // 0 = no tilt servo
     if (st.last[0]) {
         doc["last"] = st.last;
         doc["why"]  = st.why;
@@ -67,19 +68,52 @@ static String settingsSet(const String &json) {
     return settingsReply();
 }
 
+// Whole-string number, e.g. "-20". Leaves value alone and returns false if not.
+static bool parseNumber(String text, long &value) {
+    text.trim();
+    char *end = nullptr;
+    long v = strtol(text.c_str(), &end, 10);
+    if (text.length() == 0 || *end != '\0') return false;
+    value = v;
+    return true;
+}
+
+static String servoStatus() {
+    return String("OK:SERVO:STATUS pan=GPIO") + SERVO_PAN_PIN + (servoPanAttached() ? ":ready" : ":off") +
+           " tilt=GPIO" + SERVO_TILT_PIN + (servoTiltAttached() ? ":ready" : ":off") +
+           " movement=" + (autoReactionsGet().motion ? "on" : "off");
+}
+
 static String servoCommand(const String &arg) {
+    if (arg.equalsIgnoreCase("STATUS")) return servoStatus();
     if (!servoMotionReady()) return "ERR:SERVO_OFF";
 
-    long deg = 0;
-    if (!arg.equalsIgnoreCase("CENTER")) {
-        char *end = nullptr;
-        deg = strtol(arg.c_str(), &end, 10);
-        if (arg.length() == 0 || *end != '\0') return "ERR:SERVO_ARG:" + arg;
-        deg = constrain(deg, -SERVO_PAN_LIMIT_DEG, SERVO_PAN_LIMIT_DEG);
-    }
-    servoLookAt((int)deg);
     autoReactionsInteraction();
-    return "OK:SERVO:" + String(deg);
+    if (arg.equalsIgnoreCase("TEST")) {
+        servoPlay(SERVO_TEST);
+        return "OK:SERVO:TEST";
+    }
+    if (arg.equalsIgnoreCase("CENTER")) {
+        servoLookAt(0, 0);
+        return "OK:SERVO:0,0";
+    }
+
+    long pan = 0;
+    long tilt = 0;
+    const int comma = arg.indexOf(',');
+    if (comma < 0) {
+        if (!parseNumber(arg, pan)) return "ERR:SERVO_ARG:" + arg;
+        pan = constrain(pan, -SERVO_PAN_LIMIT_DEG, SERVO_PAN_LIMIT_DEG);
+        servoLookPan((int)pan);
+        return "OK:SERVO:" + String(pan);
+    }
+    if (!parseNumber(arg.substring(0, comma), pan) || !parseNumber(arg.substring(comma + 1), tilt)) {
+        return "ERR:SERVO_ARG:" + arg;
+    }
+    pan  = constrain(pan, -SERVO_PAN_LIMIT_DEG, SERVO_PAN_LIMIT_DEG);
+    tilt = constrain(tilt, -SERVO_TILT_LIMIT_DEG, SERVO_TILT_LIMIT_DEG);
+    servoLookAt((int)pan, (int)tilt);
+    return "OK:SERVO:" + String(pan) + "," + String(tilt);
 }
 
 bool reactionsCommand(const String &cmd, String &reply) {
