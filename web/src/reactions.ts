@@ -162,14 +162,20 @@ function onLine(line: string): void {
     onReaction(name, why);
   } else if (waiting && waiting.expect.test(line)) {
     waiting.done(line);
+  } else if (line.startsWith('ERR:SERVO_OFF') && Date.now() - servoOffShown > 5000) {
+    servoOffShown = Date.now();   // a head position sent without waiting was refused
+    toast(ERRORS.SERVO_OFF);
   }
 }
+let servoOffShown = 0;
 
 // One command at a time, each waiting for its own reply.
 function command(text: string): Promise<string> {
-  const expect = text === 'REACT:LIST' ? /^(REACTIONS:|ERR:)/
-    : text.startsWith('REACT:') ? /^(OK:REACT:|ERR:)/
-    : text.startsWith('SERVO:') ? /^(OK:SERVO:|ERR:)/ : /^(AUTO:\{|ERR:)/;
+  // Each reply is matched to its own kind of command, since head positions are
+  // sent without waiting and their replies arrive in between.
+  const expect = text === 'REACT:LIST' ? /^(REACTIONS:|ERR:COMMAND)/
+    : text.startsWith('REACT:') ? /^(OK:REACT:|ERR:(BUSY|NO_REACTION):)/
+    : text.startsWith('SERVO:') ? /^(OK:SERVO:|ERR:SERVO)/ : /^(AUTO:\{|ERR:AUTO)/;
 
   const exchange = (): Promise<string> => new Promise((resolve, reject) => {
     const finish = (f: () => void): void => {
@@ -413,21 +419,21 @@ export async function aim(panDeg: number, tiltDeg: number): Promise<void> {
   setHeadControls(panDeg, tiltDeg);
   if (robot !== 'ready' || !settings.mov) return;
   aimNext = settings.tlt ? `${panDeg},${tiltDeg}` : String(panDeg);
-  if (aimBusy) return;      // the newest position goes out when this one returns
+  if (aimBusy) return;      // the newest position goes out as soon as this one is written
   aimBusy = true;
+  // Only the newest position matters, so this does not wait for replies.
   while (aimNext !== null) {
     const to: string = aimNext;
     aimNext = null;
-    try {
-      await command(`SERVO:${to}`);
-    } catch (e) {
-      toast((e as Error).message);
+    if (!(await send(`SERVO:${to}`))) {
+      toast('Could not reach the robot');
       aimNext = null;
     }
-    await new Promise((done) => setTimeout(done, 80));
+    await new Promise((done) => setTimeout(done, AIM_GAP_MS));
   }
   aimBusy = false;
 }
+const AIM_GAP_MS = 30;
 
 // Moves one servo, then the other, so that a dead one is easy to spot.
 function testServos(): void {

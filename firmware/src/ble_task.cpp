@@ -363,6 +363,9 @@ static void clientUsed(uint16_t handle) {
     }
     portEXIT_CRITICAL(&_clientLock);
     if (!first) return;
+    // Ask for a connection event every 15 to 30 ms, so that a command reaches the
+    // robot quickly. The computer or phone may choose otherwise.
+    if (pServer) pServer->updateConnParams(handle, 12, 24, 0, 400);
     const bool wasConnected = deviceConnected;
     deviceConnected = true;
     bleSetLed(true); // Blue LED turns solid ON when connected!

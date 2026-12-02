@@ -185,12 +185,32 @@ static bool moveTo(Pose target, uint32_t ms, ServoCommand &cmd) {
     return false;
 }
 
+// Direct control, from the slider or a drag: start at once and close half the gap
+// every tick, so that a target that keeps moving is tracked without easing in from
+// a standstill each time. Returns true, with the new command in cmd, if interrupted.
+static bool followTo(Pose target, ServoCommand &cmd) {
+    const float maxStep = SERVO_FOLLOW_DEG_PER_SEC * SERVO_TICK_MS / 1000.0f;
+    for (;;) {
+        const float dPan  = target.pan - _pos.pan;
+        const float dTilt = target.tilt - _pos.tilt;
+        if (fabsf(dPan) < 0.25f && fabsf(dTilt) < 0.25f) {
+            _pos = target;
+            writePose(_pos);
+            return false;
+        }
+        _pos.pan  += constrain(dPan * 0.5f, -maxStep, maxStep);
+        _pos.tilt += constrain(dTilt * 0.5f, -maxStep, maxStep);
+        writePose(_pos);
+        if (xQueueReceive(_queue, &cmd, pdMS_TO_TICKS(SERVO_TICK_MS)) == pdTRUE) return true;
+    }
+}
+
 // Returns true if a newer command arrived and cmd now holds it.
 static bool runCommand(ServoCommand &cmd) {
     if (cmd.lookAt) {
         Pose target = { cmd.pan == KEEP_ANGLE ? _pos.pan : (float)cmd.pan,
                         cmd.tilt == KEEP_ANGLE ? _pos.tilt : (float)cmd.tilt };
-        return moveTo(target, 300, cmd);
+        return followTo(target, cmd);
     }
 
     // Vary the side and size each time so that it never looks mechanical

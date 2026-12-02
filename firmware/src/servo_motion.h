@@ -23,7 +23,8 @@
 #define SERVO_TILT_HOLD        true   // keep holding at rest, so that the head does not sag
 
 #define SERVO_US_PER_DEG       10.6f  // pulse width per degree (SG90 / MG90S)
-#define SERVO_MAX_DEG_PER_SEC  240    // speed cap; softens current spikes
+#define SERVO_MAX_DEG_PER_SEC  240    // speed cap for gestures; softens current spikes
+#define SERVO_FOLLOW_DEG_PER_SEC 400  // speed cap when following the slider or a drag
 
 enum ServoGesture : uint8_t {
     SERVO_CENTER,

@@ -282,6 +282,7 @@ class HttpLink {
       return text;
     } finally { clearTimeout(timer); }
   }
+  fire(c) { return this.command(c); }
   close() {}
 }
 
@@ -295,15 +296,22 @@ class LineLink {
   }
   exchange(c) {
     if (this.closed) return Promise.reject(new Error('Disconnected'));
-    const expect = c === 'REACT:LIST' ? /^(REACTIONS:|ERR:)/
-      : c.startsWith('REACT:') ? /^(OK:REACT:|ERR:)/
-      : c.startsWith('SERVO:') ? /^(OK:SERVO:|ERR:)/ : /^(AUTO:\{|ERR:)/;
+    // Each reply is matched to its own kind of command, since head positions are
+    // sent without waiting and their replies arrive in between.
+    const expect = c === 'REACT:LIST' ? /^(REACTIONS:|ERR:COMMAND)/
+      : c.startsWith('REACT:') ? /^(OK:REACT:|ERR:(BUSY|NO_REACTION):)/
+      : c.startsWith('SERVO:') ? /^(OK:SERVO:|ERR:SERVO)/ : /^(AUTO:\{|ERR:AUTO)/;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => { this.waiting = null; reject(new Error('No reply from the robot')); }, 4000);
       this.waiting = { expect, done: v => { clearTimeout(timer); this.waiting = null; resolve(v); },
                        fail: e => { clearTimeout(timer); this.waiting = null; reject(e); } };
       this.write(c).catch(e => this.waiting && this.waiting.fail(e));
     });
+  }
+  // Sends without waiting for the reply, for head positions, where only the newest matters.
+  async fire(c) {
+    if (this.closed) throw new Error('Disconnected');
+    await this.write(c, true);
   }
   // USB: lines, in pieces of any size.
   stream(text) {
@@ -328,6 +336,7 @@ class LineLink {
       const [name, why] = l.slice(12).split(':');
       onEvent(name, why);
     } else if (this.waiting && this.waiting.expect.test(l)) this.waiting.done(l);
+    else if (l.startsWith('ERR:SERVO_OFF')) toastOnce(ERRORS.SERVO_OFF);   // a head position was refused
   }
   lost() {
     if (this.closed) return;
@@ -354,8 +363,8 @@ class BleLink extends LineLink {
     await tx.startNotifications();
     return link;
   }
-  async write(c) {
-    this.buffer = '';   // drop what is left of a reply that never finished
+  async write(c, keep) {
+    if (!keep) this.buffer = '';   // drop what is left of a reply that never finished
     const data = new TextEncoder().encode(c);
     if (this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(data);
     else await this.rx.writeValue(data);
@@ -418,6 +427,7 @@ class DemoLink {
     }
     return 'AUTO:' + JSON.stringify(this.s);
   }
+  fire(c) { return this.command(c); }
   close() {}
 }
 
@@ -432,6 +442,17 @@ async function send(c) {
   return reply;
 }
 const attempt = p => p.catch(e => toast(e.message));
+async function fire(c) {
+  if (!link) throw new Error('Not connected');
+  const reply = await link.fire(c);
+  if (reply && reply.startsWith('ERR:')) throw new Error(ERRORS[reply.split(':')[1]] || reply);
+}
+let toastShown = 0;
+function toastOnce(text) {
+  if (Date.now() - toastShown < 5000) return;
+  toastShown = Date.now();
+  toast(text);
+}
 
 async function attach(newLink) {
   link = newLink;
@@ -627,14 +648,14 @@ function aim() {
   $('panOut').textContent = p + '°';
   $('tiltOut').textContent = t + '°';
   panNext = settings.tlt ? p + ',' + t : '' + p;
-  if (panBusy) return;         // the newest position goes out when this one returns
+  if (panBusy) return;         // the newest position goes out as soon as this one is written
   panBusy = true;
   (async () => {
     while (panNext !== null) {
       const d = panNext;
       panNext = null;
-      try { await send('SERVO:' + d); } catch (e) { toast(e.message); panNext = null; }
-      await new Promise(r => setTimeout(r, 80));
+      try { await fire('SERVO:' + d); } catch (e) { toastOnce(e.message); panNext = null; }
+      await new Promise(r => setTimeout(r, 30));
     }
     panBusy = false;
   })();
