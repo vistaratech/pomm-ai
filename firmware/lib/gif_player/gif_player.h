@@ -51,6 +51,10 @@ void gifPlayerSetFaceCallback(void (*callback)(const String &filename, bool byIt
 // Return the filename currently being played (empty if idle).
 String gifPlayerGetCurrentFile();
 
+// Shows the current face again from its start, after another screen covered it. It is
+// not a new face, so it does not move the head. False if there is none to show.
+bool gifPlayerReplayCurrent();
+
 // Set playback speed divisor (1 = normal, 2 = 2x, etc.).
 void gifPlayerSetSpeed(uint16_t divisor);
 

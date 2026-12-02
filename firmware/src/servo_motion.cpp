@@ -212,6 +212,7 @@ static bool followTo(Pose target, ServoCommand &cmd) {
 static bool runCommand(ServoCommand &cmd) {
     _moves = _moves + 1;
     _limp  = false;
+    if (!cmd.lookAt) Serial.printf("[SERVO] Gesture %d\n", (int)cmd.gesture);   // not looks: too many
     if (cmd.lookAt) {
         Pose target = { cmd.pan == KEEP_ANGLE ? _pos.pan : (float)cmd.pan,
                         cmd.tilt == KEEP_ANGLE ? _pos.tilt : (float)cmd.tilt };

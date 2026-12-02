@@ -11,5 +11,6 @@ void inputTask(void *param);
 // Touches since power on, for finding a sensor that triggers by itself.
 #include <stdint.h>
 uint32_t touchDownCount();
+uint32_t touchBlipCount();    // brief blips ignored as interference
 
 #endif // INPUT_TASK_H

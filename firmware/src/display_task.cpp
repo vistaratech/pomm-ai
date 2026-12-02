@@ -122,7 +122,21 @@ static bool isGameDisplayState(DisplayState s) {
 //  State transition helper
 // ==========================================================================
 
+// For the USB log, so that a screen that changes by itself can be traced. Same order
+// as DisplayState in app_state.h.
+static const char *const STATE_NAMES[] = {
+    "BOOT_ANIM", "WIFI_SETUP", "CONNECTED_INFO", "GIF_PLAYBACK", "POKE_DISPLAY",
+    "CLAIM_PROMPT", "FRIEND_PROMPT", "HISTORY_TIME", "HISTORY_POKE", "MUTE_FEEDBACK",
+    "OFFLINE_STATUS", "SETTINGS_MENU", "SETTINGS_OPTIONS", "SMART_HOME_MENU", "GAME_MENU",
+    "GAME_CONTRIBUTE", "WEATHER_SCREEN", "TIMER_SET", "TIMER_RUNNING", "TREX_RUNNING",
+    "TREX_OVER", "FLAPPY_RUNNING", "FLAPPY_OVER", "CAR_RUNNING", "CAR_OVER", "CAM_VIEW",
+    "PHOTO_VIEW", "NAVIGATION_VIEW",
+};
+static_assert(sizeof(STATE_NAMES) / sizeof(STATE_NAMES[0]) == NAVIGATION_VIEW + 1,
+              "STATE_NAMES must list every DisplayState");
+
 static void enterState(DisplayState newState) {
+    if (newState != _state) Serial.printf("[SCREEN] %s\n", STATE_NAMES[newState]);
     if (_state == TIMER_RUNNING && newState != TIMER_RUNNING) {
         _timerAlarmStarted = false;
         if (_timerAlarmRestoreMute) {
@@ -140,7 +154,9 @@ void displayShowRobotFace() {
     enterState(GIF_PLAYBACK);
     if (gifPlayerHasFiles()) {
         gifPlayerScanFiles();
-        gifPlayerSetFile(gifPlayerNextSequential());
+        // Back to the face that was showing, so that leaving another screen does not
+        // change it. A face is picked only when there is none yet.
+        if (!gifPlayerReplayCurrent()) gifPlayerSetFile(gifPlayerNextSequential());
     } else {
         gifPlayerStartIdleIfNoUserGifs();
     }

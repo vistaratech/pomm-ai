@@ -110,6 +110,7 @@ static bool _openFile(const String &filename) {
   _currentFile  = filename;
   _gifStartMs   = millis();
   _playing      = true;
+  Serial.printf("[FACE] Showing %s%s\n", _currentFile.c_str(), _byItself ? " (no head move)" : "");
   if (_faceCallback) _faceCallback(_currentFile, _byItself);
   return true;
 }
@@ -304,6 +305,19 @@ void gifPlayerSetFile(const String &filename) {
   _byItself      = false;
   _fileChanged   = true;
   if (gifPlayerMutex) xSemaphoreGive(gifPlayerMutex);
+}
+
+bool gifPlayerReplayCurrent() {
+  if (gifPlayerMutex) xSemaphoreTake(gifPlayerMutex, portMAX_DELAY);
+  const String current = _currentFile;
+  if (gifPlayerMutex) xSemaphoreGive(gifPlayerMutex);
+  if (current.length() == 0 || !LittleFS.exists("/" + current)) return false;
+  if (gifPlayerMutex) xSemaphoreTake(gifPlayerMutex, portMAX_DELAY);
+  _requestedFile = current;
+  _byItself      = true;
+  _fileChanged   = true;
+  if (gifPlayerMutex) xSemaphoreGive(gifPlayerMutex);
+  return true;
 }
 
 String gifPlayerGetCurrentFile() {

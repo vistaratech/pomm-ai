@@ -87,7 +87,7 @@ static String servoStatus() {
            " tilt=GPIO" + SERVO_TILT_PIN + (servoTiltAttached() ? ":ready" : ":off") +
            " movement=" + (autoReactionsGet().motion ? "on" : "off") +
            " hold=" + (servoTiltHeld() ? "on" : "off") +
-           " moves=" + servoMoveCount() + " touches=" + touchDownCount();
+           " moves=" + servoMoveCount() + " touches=" + touchDownCount() + " blips=" + touchBlipCount();
 }
 
 static String servoCommand(const String &arg) {

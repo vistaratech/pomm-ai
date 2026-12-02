@@ -370,7 +370,8 @@ static void clientUsed(uint16_t handle) {
     deviceConnected = true;
     bleSetLed(true); // Blue LED turns solid ON when connected!
     Serial.println("[BLE] Client connected to PommAI! Blue LED turned ON.");
-    if (!wasConnected) displayShowRobotFace(); // Dismiss QR code and show robot face immediately!
+    // Dismiss the Wi-Fi setup QR code; any other screen stays as it is.
+    if (!wasConnected && getDisplayState() == WIFI_SETUP) displayShowRobotFace();
 }
 
 // Drops clients that never did anything, and keeps the robot findable

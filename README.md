@@ -73,7 +73,7 @@ Send these over Bluetooth or USB serial (115200 baud, newline-terminated):
 | `SERVO:30,10` | Turn to pan 30 and tilt 10: pan from -60 to 60, tilt from -25 (down) to 25 (up) |
 | `SERVO:30` | Pan only, keeping the tilt |
 | `SERVO:TEST` | Move pan alone, then tilt alone |
-| `SERVO:STATUS` | Show each servo's pin and output, and counts of moves and touches since power on |
+| `SERVO:STATUS` | Show each servo's pin and output, and counts since power on of moves, touches, and blips too short to be a finger (ignored) |
 | `SERVO:RELAX` | Stop the signal to both servos, so that both go limp, until the next move |
 | `SERVO:MEASURE` | Measure the pulses really present on each servo pin |
 | `REACT:happy` | Play a face, head motion and sound together |
