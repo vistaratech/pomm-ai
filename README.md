@@ -59,6 +59,8 @@ Put a 470 µF or larger capacitor across 5V and GND next to the servos, and use 
 
 **If one axis does not move**, send `SERVO:STATUS` and then `SERVO:TEST`, which moves pan alone and then tilt alone. `SERVO:MEASURE` reads the pulses on the pins themselves: if each `got` is close to its `want`, the board is fine and the fault is in the servo's wiring or power. If the status says `ready` but the servo stays still, check its signal wire, 5V and ground, or swap the two servo plugs: if the fault follows the servo, the servo is faulty; if it stays with the axis, it is the wiring or pin.
 
+**For a full checkup**, open [`servo_check/index.html`](servo_check/index.html) in Chrome or Edge and connect over Bluetooth or USB. It checks the board, measures the signal on the servo pins, asks about the wiring and power, and names the fault.
+
 **If a servo moves by itself**, send `SERVO:STATUS` twice, a little apart. If `moves` or `touches` goes up, the robot is moving it: `touches` going up by itself means the touch sensor is triggering. If neither goes up, send `SERVO:RELAX`, which stops the signal to both servos. A servo that still moves after that has a wiring, power or ground fault.
 
 Both servos get no signal at rest, about a quarter of a second after each move, so that they do not shake or creep. If the head droops when it rests, set `SERVO_TILT_HOLD` to `true` in `firmware/src/servo_motion.h` to keep holding the tilt; if the tilt then moves by itself, check its 5 V supply, and that it is a positional (180°) servo.

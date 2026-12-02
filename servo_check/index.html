@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>PommAI Servo Check</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23ff6a13'/%3E%3Crect x='10' y='10' width='44' height='36' rx='9' fill='%23fff'/%3E%3Crect x='16' y='16' width='32' height='24' rx='4' fill='%2316161a'/%3E%3Ccircle cx='25' cy='26' r='3.6' fill='%23fff'/%3E%3Ccircle cx='39' cy='26' r='3.6' fill='%23fff'/%3E%3Cpath d='M27 33q5 4 10 0' fill='none' stroke='%23fff' stroke-width='2.6' stroke-linecap='round'/%3E%3Crect x='22' y='49' width='20' height='6' rx='3' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0e0e0e;--card:#181818;--raised:#242424;--hover:#2e2e2e;--line:#333;
+  --text:#fff;--soft:#d6d6d6;--muted:#9a9a9a;
+  --accent:#ff6a00;--accent-text:#ff8833;--on-accent:#1a0a00;
+  --ok:#4caf50;--warn:#f0a830;--bad:#ff6b5e;
+  --ok-bg:rgba(76,175,80,.14);--warn-bg:rgba(240,168,48,.14);--bad-bg:rgba(255,107,94,.14);
+  --board:#1d1f24;--pin:#c9a227;
+  --w-red:#e53935;--w-brown:#9a6234;--w-orange:#fb8c00;
+}
+@media (prefers-color-scheme:light){
+  :root{
+    --bg:#f0f0f0;--card:#fff;--raised:#eee;--hover:#e2e2e2;--line:#d0d0d0;
+    --text:#1a1a1a;--soft:#333;--muted:#666;
+    --accent:#ea580c;--accent-text:#b23c06;--on-accent:#fff;
+    --ok:#2e7d32;--warn:#a15c00;--bad:#c62828;
+    --ok-bg:rgba(46,125,50,.10);--warn-bg:rgba(161,92,0,.10);--bad-bg:rgba(198,40,40,.09);
+    --board:#26282e;--pin:#c9a227;
+    --w-red:#d32f2f;--w-brown:#8d5524;--w-orange:#ef7c00;
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:'Inter',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg);color:var(--text);line-height:1.45;
+  padding:16px max(16px,env(safe-area-inset-right)) 56px max(16px,env(safe-area-inset-left));
+}
+.wrap{max-width:900px;margin:0 auto;display:grid;gap:14px}
+.wrap>*{min-width:0}   /* let wide tables scroll inside their card, not the page */
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:1.35rem;letter-spacing:-.01em}
+h1 b{color:var(--accent-text)}
+h1 span{color:var(--muted);font-weight:500}
+h2{font-size:1rem}
+h3{font-size:.9rem;margin:12px 0 6px}
+p{max-width:68ch}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--raised);border-radius:9px;padding:8px 14px;min-height:40px}
+button:hover:not(:disabled){background:var(--hover);border-color:var(--accent)}
+button:disabled{cursor:not-allowed;opacity:.5}
+button.main{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
+button.main:hover:not(:disabled){filter:brightness(1.08)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.note{color:var(--muted);font-size:.85rem}
+.pill{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:99px;padding:6px 13px;font-size:.85rem;color:var(--soft);background:var(--card)}
+.pill i{width:9px;height:9px;border-radius:50%;background:var(--muted)}
+.pill.on i{background:var(--ok)}
+
+/* progress strip */
+.strip{display:flex;gap:6px;flex-wrap:wrap}
+.strip a{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--soft);font-size:.8rem;border:1px solid var(--line);border-radius:99px;padding:4px 10px;background:var(--card)}
+.strip a i{width:8px;height:8px;border-radius:50%;background:var(--line)}
+.strip a[data-s=run] i{background:var(--accent)}
+.strip a[data-s=ok] i{background:var(--ok)}
+.strip a[data-s=warn] i{background:var(--warn)}
+.strip a[data-s=bad] i{background:var(--bad)}
+
+/* verdict */
+#verdict h2{font-size:1.15rem;margin-bottom:4px}
+#verdict.bad{border-color:var(--bad)}
+#verdict.warn{border-color:var(--warn)}
+#verdict.ok{border-color:var(--ok)}
+.findings{list-style:none;display:grid;gap:8px;margin-top:12px}
+.findings li{border-radius:9px;padding:10px 12px;background:var(--raised)}
+.findings li.bad{background:var(--bad-bg)}
+.findings li.warn{background:var(--warn-bg)}
+.findings li.ok{background:var(--ok-bg)}
+.findings b{display:block}
+.findings span{color:var(--soft);font-size:.9rem}
+.tag{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:5px;padding:1px 6px;margin-right:6px;vertical-align:1px}
+.tag.bad{background:var(--bad);color:#fff}
+.tag.warn{background:var(--warn);color:#1a1200}
+.tag.ok{background:var(--ok);color:#fff}
+
+/* steps */
+.step-head{display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.num{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:.85rem;background:var(--raised);border:1px solid var(--line)}
+.badge{margin-left:auto;flex:none;font-size:.75rem;font-weight:650;border-radius:99px;padding:3px 10px;background:var(--raised);color:var(--muted);border:1px solid var(--line)}
+.badge[data-s=run]{color:var(--accent-text);border-color:var(--accent)}
+.badge[data-s=ok]{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.badge[data-s=warn]{background:var(--warn-bg);color:var(--warn);border-color:transparent}
+.badge[data-s=bad]{background:var(--bad-bg);color:var(--bad);border-color:transparent}
+.why{color:var(--soft);font-size:.92rem;margin-bottom:10px}
+.result{margin-top:10px;font-size:.92rem}
+.result:empty{display:none}
+.result{overflow-x:auto}
+@media (max-width:480px){.result td,.result th{padding:4px 5px}}
+.result table{border-collapse:collapse;width:100%;max-width:560px}
+.result td,.result th{text-align:left;padding:5px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.result th{color:var(--muted);font-weight:500}
+.good{color:var(--ok)}.meh{color:var(--warn)}.poor{color:var(--bad)}
+
+/* questions */
+.q{margin-top:12px}
+.q[hidden]{display:none}
+.q>p{font-weight:600;margin-bottom:6px}
+.choices{display:flex;flex-wrap:wrap;gap:6px}
+.choices button{min-height:36px;padding:6px 12px;font-size:.9rem}
+[data-diagram][aria-pressed=true],.choices button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}
+.advice{margin-top:6px;font-size:.9rem;border-left:3px solid var(--line);padding:2px 0 2px 10px;color:var(--soft)}
+.advice:empty{display:none}
+.advice.ok{border-color:var(--ok)}
+.advice.warn{border-color:var(--warn)}
+.advice.bad{border-color:var(--bad)}
+.timer{font-variant-numeric:tabular-nums;color:var(--accent-text);font-weight:650}
+
+/* wiring diagram */
+.diagram{width:100%;max-width:640px;height:auto;display:block;margin-top:8px}
+.diagram text{font-family:inherit;font-size:12px;fill:var(--text)}
+.diagram .muted{fill:var(--muted)}
+.diagram .boardtext{fill:#e8e8e8}
+.diagram .box{fill:var(--raised);stroke:var(--line)}
+.diagram .wire{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.diagram .red{stroke:var(--w-red)}.diagram .brown{stroke:var(--w-brown)}.diagram .orange{stroke:var(--w-orange)}
+.diagram .gnd{stroke:var(--w-brown);stroke-dasharray:0}
+.diagram .dot{stroke:none}
+.diagram .hl{fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:4 3}
+
+details summary{cursor:pointer;font-weight:600}
+pre{margin-top:10px;max-height:300px;overflow:auto;background:var(--raised);border-radius:8px;padding:10px;font-size:.78rem;white-space:pre-wrap;word-break:break-word}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.9rem;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1><b>பொம்மை</b> PommAI <span>· Servo check</span></h1>
+  <span class="pill" id="conn"><i></i><span>Not connected</span></span>
+</header>
+
+<section class="card" id="s-connect">
+  <div class="step-head"><span class="num">1</span><h2>Connect your robot</h2><span class="badge" data-s="idle">Not connected</span></div>
+  <p class="why">Use Chrome or Edge on a computer. Close the PommAI web app first if it is connected over the same USB cable. Bluetooth can be shared with it.</p>
+  <div class="row">
+    <button class="main" id="btnBle" type="button">Bluetooth</button>
+    <button id="btnUsb" type="button">USB cable</button>
+    <button id="btnDemo" type="button">Try without a robot</button>
+    <button id="btnAuto" type="button" disabled>Run checks 2 to 5</button>
+    <button id="btnClose" type="button" hidden>Disconnect</button>
+  </div>
+  <div class="result" id="r-connect"></div>
+</section>
+
+<section class="card" id="verdict" aria-live="polite">
+  <h2 id="v-head">Connect your robot to start</h2>
+  <p class="note" id="v-sub">The checks run in order: the board, the signal on the servo pins, your wiring and power, and then what the servos really do. You can answer the wiring questions at any time.</p>
+  <nav class="strip" id="strip" aria-label="Steps" style="margin-top:12px"></nav>
+  <ul class="findings" id="v-list"></ul>
+</section>
+
+<section class="card" id="s-health">
+  <div class="step-head"><span class="num">2</span><h2>Robot health</h2><span class="badge" data-s="idle">Not run</span></div>
+  <p class="why">Checks that the firmware answers, why the robot last restarted, and how much memory it has. A restart from a power dip means the servos pull the supply down.</p>
+  <button type="button" data-run="health">Check health</button>
+  <div class="result" id="r-health"></div>
+</section>
+
+<section class="card" id="s-outputs">
+  <div class="step-head"><span class="num">3</span><h2>Servo outputs</h2><span class="badge" data-s="idle">Not run</span></div>
+  <p class="why">Asks the robot whether its two servo outputs are set up and whether head movement is switched on.</p>
+  <button type="button" data-run="outputs">Check outputs</button>
+  <div class="result" id="r-outputs"></div>
+</section>
+
+<section class="card" id="s-signal">
+  <div class="step-head"><span class="num">4</span><h2>Signal on the servo pins</h2><span class="badge" data-s="idle">Not run</span></div>
+  <p class="why">The robot measures the pulses really leaving GPIO 1 and GPIO 2. If they are right, the board is fine and any fault is in the wires, the power or the servos. The head turns a little while it measures.</p>
+  <button type="button" data-run="signal">Measure the signal</button>
+  <div class="result" id="r-signal"></div>
+</section>
+
+<section class="card" id="s-speed">
+  <div class="step-head"><span class="num">5</span><h2>Link speed</h2><span class="badge" data-s="idle">Not run</span></div>
+  <p class="why">Sends ten commands and times each reply, to see how quickly the head can follow the app.</p>
+  <button type="button" data-run="speed">Time 10 commands</button>
+  <div class="result" id="r-speed"></div>
+</section>
+
+<section class="card" id="s-wiring">
+  <div class="step-head"><span class="num">6</span><h2>Wiring and power</h2><span class="badge" data-s="idle">Answer below</span></div>
+  <p class="why">The board can send a perfect signal and the servos still do nothing if their power or ground is wrong. These questions find that.</p>
+  <div class="row" role="group" aria-label="Diagram">
+    <button type="button" data-diagram="separate" aria-pressed="true">Separate 5 V supply</button>
+    <button type="button" data-diagram="board" aria-pressed="false">Power from the board</button>
+  </div>
+  <svg class="diagram" id="diagram" viewBox="0 0 640 300" role="img" aria-label="Servo wiring for the ESP32-C3 Super Mini"></svg>
+  <p class="note" id="diagram-note"></p>
+
+  <div class="q" data-q="supply">
+    <p>Where do the servos' red (power) wires get their power?</p>
+    <div class="choices">
+      <button type="button" data-v="board5v">Board's 5V pad</button>
+      <button type="button" data-v="board3v3">Board's 3.3V pad</button>
+      <button type="button" data-v="usba">USB-A charger (cut cable)</button>
+      <button type="button" data-v="usbc">USB-C charger (cut cable)</button>
+      <button type="button" data-v="powerbank">Power bank</button>
+      <button type="button" data-v="adapter">5 V adapter or module</button>
+      <button type="button" data-v="battery">Battery</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+  <div class="q" data-q="ground" data-if="supply:usba,usbc,powerbank,adapter,battery" hidden>
+    <p>Is the supply's ground (−) also joined to the board's G pad?</p>
+    <div class="choices">
+      <button type="button" data-v="yes">Yes</button>
+      <button type="button" data-v="no">No</button>
+      <button type="button" data-v="unsure">Not sure</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+  <div class="q" data-q="cable" data-if="supply:usba,usbc,powerbank" hidden>
+    <p>Which wires of the cut USB cable go to the servos?</p>
+    <div class="choices">
+      <button type="button" data-v="redblack">Red (+) and black (−)</button>
+      <button type="button" data-v="white">One of them is white or green</button>
+      <button type="button" data-v="unsure">Not sure</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+  <div class="q" data-q="signalpins">
+    <p>Are the orange (signal) wires on pad 1 (pan) and pad 2 (tilt)?</p>
+    <div class="choices">
+      <button type="button" data-v="yes">Yes</button>
+      <button type="button" data-v="other">Other pads</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+  <div class="q" data-q="joints">
+    <p>How are the joints made?</p>
+    <div class="choices">
+      <button type="button" data-v="good">Soldered or plugged in</button>
+      <button type="button" data-v="twisted">Twisted bare wires</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+  <div class="q" data-q="cap">
+    <p>Is there a capacitor (470 µF or more) across the servo 5 V and ground?</p>
+    <div class="choices">
+      <button type="button" data-v="yes">Yes</button>
+      <button type="button" data-v="no">No</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+</section>
+
+<section class="card" id="s-axis">
+  <div class="step-head"><span class="num">7</span><h2>Axis test</h2><span class="badge" data-s="idle">Not run</span></div>
+  <p class="why">Turns the pan servo left and right on its own, then the tilt servo up and down. Watch and listen closely.</p>
+  <button type="button" data-run="axis">Play the axis test</button>
+  <div class="result" id="r-axis"></div>
+  <div class="q" data-q="pan">
+    <p>What did the pan (left and right) servo do?</p>
+    <div class="choices">
+      <button type="button" data-v="moved">Turned</button>
+      <button type="button" data-v="hum">Hummed or twitched only</button>
+      <button type="button" data-v="nothing">Nothing at all</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+  <div class="q" data-q="tilt">
+    <p>What did the tilt (up and down) servo do?</p>
+    <div class="choices">
+      <button type="button" data-v="moved">Turned</button>
+      <button type="button" data-v="hum">Hummed or twitched only</button>
+      <button type="button" data-v="nothing">Nothing at all</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+</section>
+
+<section class="card" id="s-sweep">
+  <div class="step-head"><span class="num">8</span><h2>Slow sweep</h2><span class="badge" data-s="idle">Not run</span></div>
+  <p class="why">For 30 seconds the head sweeps slowly left and right, then up and down, with a new position every 0.1 s, so the servos get a signal the whole time. A weak servo gets every chance to move.</p>
+  <button type="button" data-run="sweep">Start the sweep</button>
+  <div class="result" id="r-sweep"></div>
+  <div class="q" data-q="sweep">
+    <p>During the sweep:</p>
+    <div class="choices">
+      <button type="button" data-v="both">Both servos moved</button>
+      <button type="button" data-v="one">Only one moved</button>
+      <button type="button" data-v="hum">Hum or twitch only</button>
+      <button type="button" data-v="nothing">Nothing at all</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+</section>
+
+<section class="card" id="s-hold">
+  <div class="step-head"><span class="num">9</span><h2>Holding force</h2><span class="badge" data-s="idle">Not run</span></div>
+  <p class="why">For 15 seconds the robot holds the head straight. Gently try to turn a servo horn with your fingers. A servo with power and signal pushes back; one without turns freely. This works even if you cannot see it move.</p>
+  <button type="button" data-run="hold">Hold for 15 seconds</button>
+  <div class="result" id="r-hold"></div>
+  <div class="q" data-q="hold">
+    <p>When you turned the horn:</p>
+    <div class="choices">
+      <button type="button" data-v="resist">It pushed back</button>
+      <button type="button" data-v="free">It turned freely</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+</section>
+
+<section class="card" id="s-touch">
+  <div class="step-head"><span class="num">10</span><h2>Touch sensor</h2><span class="badge" data-s="idle">Not run</span></div>
+  <p class="why">A touch sensor that fires by itself makes the head move and the screen change on their own. Do not touch the robot for 15 seconds while this runs.</p>
+  <button type="button" data-run="touch">Watch for 15 seconds</button>
+  <div class="result" id="r-touch"></div>
+</section>
+
+<section class="card" id="s-type">
+  <div class="step-head"><span class="num">11</span><h2>Servo type</h2><span class="badge" data-s="idle">Answer below</span></div>
+  <p class="why">With the power off, turn a servo horn slowly by hand.</p>
+  <div class="q" data-q="type">
+    <p>What happens?</p>
+    <div class="choices">
+      <button type="button" data-v="stops">It stops at both ends</button>
+      <button type="button" data-v="spins">It keeps turning round</button>
+      <button type="button" data-v="unsure">Not sure</button>
+    </div>
+    <div class="advice"></div>
+  </div>
+</section>
+
+<section class="card" id="s-report">
+  <h2>Report</h2>
+  <p class="why" style="margin-top:6px">Everything measured and answered, as plain text to send to whoever is helping you. It leaves out the robot's ID.</p>
+  <div class="row">
+    <button type="button" id="btnCopy">Copy report</button>
+    <button type="button" id="btnSave">Save as a file</button>
+  </div>
+  <pre id="report"></pre>
+</section>
+
+<section class="card">
+  <h2>Manual control</h2>
+  <p class="why" style="margin-top:6px">Move the head yourself while you check the wires.</p>
+  <label class="note" for="pan">Turn <output id="panOut">0°</output></label>
+  <input type="range" id="pan" min="-60" max="60" step="1" value="0">
+  <label class="note" for="tilt">Tilt <output id="tiltOut">0°</output></label>
+  <input type="range" id="tilt" min="-25" max="25" step="1" value="0">
+  <div class="row" style="margin-top:8px">
+    <button type="button" id="btnCenter">Face forward</button>
+    <button type="button" id="btnRelax">Let go (no signal)</button>
+  </div>
+</section>
+
+<details class="card">
+  <summary>Robot messages</summary>
+  <p class="note" style="margin-top:6px">Over USB this shows everything the robot logs: touches, screens, faces and gestures. Over Bluetooth, only its replies.</p>
+  <pre id="log"></pre>
+</details>
+
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const PIECE = 160;   // size of a part of a long Bluetooth reply, as in ble_task.cpp
+const NUS = '6e400001-b5a3-f393-e0a9-e50e24dcca9e';
+
+// ------------------------------------------------------------------ talking to the robot
+// Each reply is matched to its own kind of command.
+function expectFor(c) {
+  if (c.startsWith('SERVO:')) return /^(OK:SERVO:|ERR:SERVO)/;
+  if (c.startsWith('AUTO:')) return /^(AUTO:\{|ERR:AUTO)/;
+  if (c === 'INFO') return /^INFO:/;
+  return /^￿/;   // nothing
+}
+
+class LineLink {
+  buffer = ''; queue = Promise.resolve(); waiting = null; closed = false;
+  command(c, timeoutMs = 4000) {
+    const run = this.queue.then(() => this.exchange(c, timeoutMs));
+    this.queue = run.catch(() => {});
+    return run;
+  }
+  exchange(c, timeoutMs) {
+    if (this.closed) return Promise.reject(new Error('Disconnected'));
+    const expect = expectFor(c);
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => { this.waiting = null; reject(new Error('No reply to ' + c)); }, timeoutMs);
+      this.waiting = { expect,
+        done: (v) => { clearTimeout(timer); this.waiting = null; resolve(v); },
+        fail: (e) => { clearTimeout(timer); this.waiting = null; reject(e); } };
+      this.write(c).catch((e) => this.waiting && this.waiting.fail(e));
+    });
+  }
+  // Sends without waiting for the reply: for streams of head positions.
+  async fire(c) {
+    if (this.closed) throw new Error('Disconnected');
+    await this.write(c, true);
+  }
+  stream(text) {   // USB: lines, in pieces of any size
+    this.buffer += text;
+    const lines = this.buffer.split('\n');
+    this.buffer = lines.pop();
+    lines.forEach((l) => this.line(l.trim()));
+  }
+  message(text) {  // Bluetooth: long replies come in parts ending with a newline
+    const last = text.endsWith('\n');
+    if (text.startsWith('EVENT:') || (!last && text.length !== PIECE)) { this.line(text.trim()); return; }
+    this.buffer += text;
+    if (!last) return;
+    const l = this.buffer.trim();
+    this.buffer = '';
+    this.line(l);
+  }
+  line(l) {
+    if (!l) return;
+    logLine(l);
+    if (this.waiting && this.waiting.expect.test(l)) this.waiting.done(l);
+  }
+  lost() {
+    if (this.closed) return;
+    this.closed = true;
+    if (this.waiting) this.waiting.fail(new Error('Disconnected'));
+    onLost(this);
+  }
+}
+
+class BleLink extends LineLink {
+  label = 'Bluetooth';
+  static async open() {
+    if (!navigator.bluetooth) throw new Error('Bluetooth needs Chrome or Edge on a computer.');
+    const device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [NUS] }, { namePrefix: 'YUYK' }, { namePrefix: 'Pomm' }], optionalServices: [NUS] });
+    const link = new BleLink();
+    link.device = device;
+    device.addEventListener('gattserverdisconnected', () => link.lost());
+    const server = await device.gatt.connect();
+    await sleep(250);   // Windows needs a moment to find the services
+    const service = await server.getPrimaryService(NUS);
+    link.rx = await service.getCharacteristic(NUS.replace('0001', '0002'));
+    const tx = await service.getCharacteristic(NUS.replace('0001', '0003'));
+    tx.addEventListener('characteristicvaluechanged', (e) => link.message(new TextDecoder().decode(e.target.value)));
+    await tx.startNotifications();
+    return link;
+  }
+  async write(c, keep) {
+    if (!keep) this.buffer = '';   // drop what is left of a reply that never finished
+    const data = new TextEncoder().encode(c + '\n');
+    if (this.rx.writeValueWithResponse) await this.rx.writeValueWithResponse(data);
+    else await this.rx.writeValue(data);
+  }
+  close() { this.closed = true; if (this.device.gatt.connected) this.device.gatt.disconnect(); }
+}
+
+class UsbLink extends LineLink {
+  label = 'USB';
+  static async open() {
+    if (!navigator.serial) throw new Error('USB needs Chrome or Edge on a computer.');
+    const link = new UsbLink();
+    link.port = await navigator.serial.requestPort();
+    await link.port.open({ baudRate: 115200 });
+    // DTR and RTS off together: in other combinations the ESP32-C3 restarts or waits for an upload.
+    try { await link.port.setSignals({ dataTerminalReady: false, requestToSend: false }); } catch (e) { /* not supported */ }
+    link.read();
+    return link;
+  }
+  async read() {
+    const decoder = new TextDecoder();
+    try {
+      this.reader = this.port.readable.getReader();
+      for (;;) {
+        const { value, done } = await this.reader.read();
+        if (done) break;
+        this.stream(decoder.decode(value, { stream: true }));
+      }
+    } catch (e) { /* unplugged */ }
+    this.lost();
+  }
+  async write(c) {
+    const w = this.port.writable.getWriter();
+    try { await w.write(new TextEncoder().encode(c + '\n')); } finally { w.releaseLock(); }
+  }
+  async close() {
+    this.closed = true;
+    try { await this.reader.cancel(); this.reader.releaseLock(); await this.port.close(); } catch (e) { /* gone */ }
+  }
+}
+
+// Stands in for a healthy robot, so that the page can be explored without one.
+class DemoLink {
+  label = 'Demo'; closed = false;
+  s = { mov: 1, moves: 0, touches: 1, blips: 0, up: 300 };
+  async command(c) {
+    const s = this.s;
+    await sleep(c === 'SERVO:MEASURE' ? 400 : 35 + Math.random() * 30);
+    if (c === 'INFO') return `INFO:NAME=PommAI;ID=DEMO;VER=1.0.0;UP=${s.up++};RESET=1;HEAP=39144;MINHEAP=36380`;
+    if (c === 'SERVO:STATUS') return `OK:SERVO:STATUS pan=GPIO1:ready tilt=GPIO2:ready movement=${s.mov ? 'on' : 'off'} hold=off moves=${s.moves} touches=${s.touches} blips=${s.blips}`;
+    if (c === 'SERVO:RELAX') return 'OK:SERVO:RELAX';
+    if (c.startsWith('SERVO:') && !s.mov) return 'ERR:SERVO_OFF';
+    if (c === 'SERVO:MEASURE') { s.moves += 2; return 'OK:SERVO:MEASURE pan want 1712 got 1710, tilt want 1606 got 1605 us, PWM 50 and 50 Hz'; }
+    if (c === 'SERVO:TEST') { s.moves++; return 'OK:SERVO:TEST'; }
+    if (c.startsWith('SERVO:')) { s.moves++; return 'OK:' + c; }
+    if (c.startsWith('AUTO:SET:')) { const p = JSON.parse(c.slice(9)); if ('mov' in p) s.mov = p.mov; }
+    if (c.startsWith('AUTO:')) return 'AUTO:' + JSON.stringify({ on: 0, mov: s.mov, srv: s.mov, lim: 60, tlt: 25, fd: 0 });
+    throw new Error('No reply to ' + c);
+  }
+  async fire(c) { if (c.startsWith('SERVO:') && this.s.mov) this.s.moves++; }
+  close() { this.closed = true; }
+}
+
+// ------------------------------------------------------------------ state
+let link = null;
+let busy = false;        // one check or motion at a time
+let stopMotion = null;   // stops the running sweep or hold
+const data = {};         // what the robot reported
+const answers = {};      // what the user answered
+const ran = {};          // checks run, by name
+
+const RESETS = { 0: 'unknown', 1: 'power on', 2: 'reset button', 3: 'software restart', 4: 'crash',
+  5: 'interrupt watchdog', 6: 'task watchdog', 7: 'watchdog', 8: 'wake from sleep', 9: 'power dip (brownout)',
+  10: 'SDIO', 11: 'USB (upload or reset)', 12: 'JTAG', 13: 'eFuse', 14: 'power glitch', 15: 'CPU lockup' };
+
+// ------------------------------------------------------------------ advice for each answer
+const SUPPLY_SEPARATE = ['usba', 'usbc', 'powerbank', 'adapter', 'battery'];
+const ADVICE = {
+  supply: {
+    board5v: ['ok', 'Fine, as long as the board is powered by USB. Two servos moving at once can pull the 5 V down: a 470 µF capacitor across 5V and G helps.'],
+    board3v3: ['bad', '3.3 V is too weak for SG90 or MG90S servos, and they can reset the board. Move the red wires to the 5V pad.'],
+    usba: ['ok', 'Good: a USB-A charger always gives 5 V. Use the cable\'s red (+) and black (−) wires.'],
+    usbc: ['bad', 'A USB-C charger gives no voltage at all to a cut cable. It waits for 5.1 kΩ resistors on the CC wire, which only a real device has. Use a USB-A charger, a USB-C breakout board with 5.1 kΩ resistors, or the board\'s 5V pad.'],
+    powerbank: ['warn', 'Many power banks switch off after a few seconds when little current is drawn, and resting servos draw very little. Try a wall charger.'],
+    adapter: ['ok', 'Fine if it gives 4.8 to 6 V and at least 1 A.'],
+    battery: ['warn', 'One lithium cell gives only 3.7 to 4.2 V, too little for steady movement. Use a 5 V boost module, or four AA cells.'],
+  },
+  ground: {
+    yes: ['ok', 'Good: the servos can read the board\'s signal.'],
+    no: ['bad', 'Join the supply\'s ground (−) to the board\'s G pad with one wire. The signal is measured against ground, so without this the servos cannot read it and stay silent. Do not join the two 5 V lines.'],
+    unsure: ['warn', 'Check it: the supply\'s ground (−) must also go to the board\'s G pad, or the servos cannot read the signal.'],
+  },
+  cable: {
+    redblack: ['ok', 'Right: red is +5 V and black is ground.'],
+    white: ['bad', 'White and green are USB data wires and carry no power. Use red (+5 V) and black (ground). If the colours are different, find the two that give 5 V with a meter.'],
+    unsure: ['warn', 'In a USB cable, red is +5 V, black is ground, and white and green are data. Check with a meter if you can.'],
+  },
+  signalpins: {
+    yes: ['ok', 'Right: this firmware drives pan on GPIO 1 and tilt on GPIO 2.'],
+    other: ['bad', 'This firmware drives pan on GPIO 1 and tilt on GPIO 2. Move the orange wires, or change SERVO_PAN_PIN and SERVO_TILT_PIN in firmware/src/servo_motion.h.'],
+  },
+  joints: {
+    good: ['ok', 'Good.'],
+    twisted: ['warn', 'Twisted bare wires come loose and can short 5 V to ground. Solder them or use connectors, and insulate each joint on its own.'],
+  },
+  cap: {
+    yes: ['ok', 'Good: it stops restarts when the servos start moving.'],
+    no: ['warn', 'Add a 470 µF (or bigger) capacitor across the servo 5 V and ground, close to the servos, long leg (+) to 5 V.'],
+  },
+  pan: {
+    moved: ['ok', 'Pan works.'],
+    hum: ['warn', 'It has power and signal but cannot turn: the supply may be too weak, or the gears or horn are jammed.'],
+    nothing: ['bad', 'No power or ground is reaching this servo, or it is faulty.'],
+  },
+  tilt: {
+    moved: ['ok', 'Tilt works.'],
+    hum: ['warn', 'It has power and signal but cannot turn: the supply may be too weak, or the gears or horn are jammed.'],
+    nothing: ['bad', 'No power or ground is reaching this servo, or it is faulty.'],
+  },
+  sweep: {
+    both: ['ok', 'Both servos work.'],
+    one: ['warn', 'Swap the two orange wires between pads 1 and 2. If the fault moves with the servo, that servo or its wires are faulty. If it stays on the same pad, check that pad\'s solder joint.'],
+    hum: ['warn', 'They get power and signal but cannot turn: the supply is too weak, or the gears are jammed.'],
+    nothing: ['bad', 'With a signal the whole time and still nothing, power or ground is not reaching the servos.'],
+  },
+  hold: {
+    resist: ['ok', 'The servo has power, ground and signal.'],
+    free: ['bad', 'No holding force: the servo is not getting power, ground or signal.'],
+  },
+  type: {
+    stops: ['ok', 'A positional (180°) servo, as needed.'],
+    spins: ['bad', 'A continuous-rotation (360°) servo: it cannot hold an angle and turns on its own at rest. Use a positional 180° SG90 or MG90S.'],
+    unsure: ['warn', 'A positional servo stops at both ends; a 360° one keeps turning.'],
+  },
+};
+
+// ------------------------------------------------------------------ checks
+function parseKV(text) {
+  const out = {};
+  text.replace(/^[A-Z]+:/, '').split(';').forEach((p) => { const i = p.indexOf('='); if (i > 0) out[p.slice(0, i)] = p.slice(i + 1); });
+  return out;
+}
+function parseStatus(r) {
+  const m = (re) => (r.match(re) || [])[1];
+  const ax = (name) => { const x = r.match(new RegExp(name + '=GPIO(\\d+):(\\w+)')); return x ? { pin: +x[1], ready: x[2] === 'ready' } : null; };
+  return { pan: ax('pan'), tilt: ax('tilt'), movement: m(/movement=(\w+)/) === 'on', hold: m(/hold=(\w+)/),
+    moves: num(m(/moves=(\d+)/)), touches: num(m(/touches=(\d+)/)), blips: num(m(/blips=(\d+)/)) };
+}
+const num = (v) => (v === undefined ? undefined : Number(v));
+
+const CHECKS = {
+  async health() {
+    const t0 = performance.now();
+    let r;
+    try { r = await link.command('INFO', 5000); } catch (e) {
+      data.noReply = true;
+      return ['bad', '<p class="poor">The robot did not answer. Is the newest PommAI firmware on it?</p>'];
+    }
+    data.noReply = false;
+    const kv = parseKV(r);
+    data.info = { ver: kv.VER, up: num(kv.UP), reset: num(kv.RESET), heap: num(kv.HEAP), minheap: num(kv.MINHEAP), ms: Math.round(performance.now() - t0) };
+    const i = data.info;
+    const dip = i.reset === 9 || i.reset === 14;
+    const lowMem = i.heap !== undefined && i.heap < 15000;
+    const html = `<table>
+      <tr><th>Firmware</th><td>${esc(i.ver || '?')}</td></tr>
+      <tr><th>Running for</th><td>${i.up === undefined ? '?' : spellTime(i.up)}</td></tr>
+      <tr><th>Last restart</th><td class="${dip ? 'meh' : ''}">${i.reset === undefined ? '?' : esc(RESETS[i.reset] || 'code ' + i.reset)}</td></tr>
+      <tr><th>Free memory</th><td class="${lowMem ? 'meh' : ''}">${i.heap === undefined ? '?' : i.heap.toLocaleString() + ' bytes'}</td></tr></table>`;
+    return [dip || lowMem ? 'warn' : 'ok', html];
+  },
+
+  async outputs() {
+    let r;
+    try { r = await link.command('SERVO:STATUS'); } catch (e) {
+      data.oldFirmware = true;
+      return ['bad', '<p class="poor">No answer to SERVO:STATUS: this firmware has no servo commands. Upload the newest firmware.</p>'];
+    }
+    data.oldFirmware = false;
+    data.status = parseStatus(r);
+    try { const a = await link.command('AUTO:GET'); data.auto = JSON.parse(a.slice(5)); setLimits(); } catch (e) { /* older firmware */ }
+    const s = data.status;
+    const axisRow = (name, a) => a ? `<tr><th>${name}</th><td class="${a.ready ? 'good' : 'poor'}">GPIO ${a.pin}: ${a.ready ? 'ready' : 'off, the pin is in use by something else'}</td></tr>` : '';
+    let html = `<table>${axisRow('Pan', s.pan)}${axisRow('Tilt', s.tilt)}
+      <tr><th>Head movement</th><td class="${s.movement ? 'good' : 'poor'}">${s.movement ? 'on' : 'off'}</td></tr>
+      ${s.hold ? `<tr><th>Holds at rest</th><td>${s.hold === 'on' ? 'tilt is held' : 'no, both let go after each move'}</td></tr>` : ''}
+      ${s.moves !== undefined ? `<tr><th>Since power on</th><td>${s.moves} moves, ${s.touches} touches${s.blips !== undefined ? ', ' + s.blips + ' blips ignored' : ''}</td></tr>` : ''}</table>`;
+    if (!s.movement) html += '<div class="row" style="margin-top:8px"><button type="button" class="main" id="btnMovOn">Turn head movement on</button></div>';
+    const bad = !s.movement || (s.pan && !s.pan.ready) || (s.tilt && !s.tilt.ready);
+    return [bad ? 'bad' : 'ok', html];
+  },
+
+  async signal() {
+    let r;
+    try { r = await link.command('SERVO:MEASURE', 6000); } catch (e) { return ['bad', `<p class="poor">${esc(e.message)}</p>`]; }
+    if (r.startsWith('ERR:SERVO_OFF')) return ['bad', '<p class="poor">Head movement is off, so nothing was sent. Turn it on in step 3.</p>'];
+    if (r.startsWith('ERR:')) return ['bad', '<p class="poor">This firmware cannot measure the pins yet. Upload the newest firmware.</p>'];
+    const m = r.match(/pan want (\d+) got (\d+), tilt want (\d+) got (\d+) us, PWM (\d+) and (\d+) Hz/);
+    if (!m) return ['bad', `<p class="poor">Could not read the reply: ${esc(r)}</p>`];
+    data.measure = { pan: { want: +m[1], got: +m[2], hz: +m[5] }, tilt: { want: +m[3], got: +m[4], hz: +m[6] } };
+    let worst = 'ok';
+    const row = (name, pin, x) => {
+      const off = Math.abs(x.got - x.want);
+      const lvl = x.got === 0 || x.hz !== 50 ? 'bad' : off > 40 ? 'warn' : 'ok';
+      if (rank(lvl) > rank(worst)) worst = lvl;
+      const says = x.got === 0 ? 'no pulses at all' : off > 40 ? `${off} µs off` : 'correct';
+      return `<tr><th>${name} (GPIO ${pin})</th><td>${x.want} µs</td><td>${x.got} µs</td><td>${x.hz} Hz</td><td class="${lvl === 'ok' ? 'good' : lvl === 'warn' ? 'meh' : 'poor'}">${says}</td></tr>`;
+    };
+    const s = data.status || {};
+    let html = `<table><tr><th></th><th>Wanted</th><th>Measured</th><th>Rate</th><th></th></tr>
+      ${row('Pan', s.pan ? s.pan.pin : 1, data.measure.pan)}${row('Tilt', s.tilt ? s.tilt.pin : 2, data.measure.tilt)}</table>`;
+    html += worst === 'ok'
+      ? '<p class="good" style="margin-top:8px">The board sends the right signal. If a servo still does not move, the fault is in its wires, power or the servo itself.</p>'
+      : '<p class="poor" style="margin-top:8px">Unplug that servo\'s orange wire and measure again. If the signal comes back, the wire or the servo\'s input is shorted to ground.</p>';
+    return [worst, html];
+  },
+
+  async speed() {
+    const times = [];
+    for (let k = 0; k < 10; k++) {
+      const t0 = performance.now();
+      try { await link.command('SERVO:STATUS'); } catch (e) { return ['bad', `<p class="poor">${esc(e.message)}</p>`]; }
+      times.push(performance.now() - t0);
+      $('r-speed').innerHTML = `<p>Timing… <span class="timer">${k + 1}</span> of 10</p>`;
+    }
+    times.sort((a, b) => a - b);
+    data.speed = { median: Math.round((times[4] + times[5]) / 2), worst: Math.round(times[9]), best: Math.round(times[0]) };
+    const d = data.speed;
+    const lvl = d.median > 150 ? 'warn' : 'ok';
+    return [lvl, `<table><tr><th>Typical reply</th><td class="${lvl === 'ok' ? 'good' : 'meh'}">${d.median} ms</td></tr>
+      <tr><th>Fastest</th><td>${d.best} ms</td></tr><tr><th>Slowest</th><td>${d.worst} ms</td></tr></table>
+      <p class="note" style="margin-top:6px">${lvl === 'ok' ? 'Quick enough for the head to follow a drag.' : 'Slow: move the computer closer, or use USB.'}</p>`];
+  },
+
+  async axis() {
+    const r = await link.command('SERVO:TEST');
+    if (r.startsWith('ERR:SERVO_OFF')) return ['bad', '<p class="poor">Head movement is off. Turn it on in step 3.</p>'];
+    for (let s = 5; s > 0; s--) {
+      $('r-axis').innerHTML = `<p>Watch now: pan first, then tilt… <span class="timer">${s}</span></p>`;
+      await sleep(1000);
+    }
+    return [null, '<p>Done. Answer the two questions below.</p>'];
+  },
+
+  async sweep() { return motion('sweep', 30, $('r-sweep')); },
+  async hold() { return motion('hold', 15, $('r-hold')); },
+
+  async touch() {
+    let a, b;
+    try { a = parseStatus(await link.command('SERVO:STATUS')); } catch (e) { return ['bad', `<p class="poor">${esc(e.message)}</p>`]; }
+    if (a.touches === undefined) return ['warn', '<p class="meh">This firmware does not count touches yet. Upload the newest firmware.</p>'];
+    for (let s = 15; s > 0; s--) {
+      $('r-touch').innerHTML = `<p>Do not touch the robot… <span class="timer">${s}</span></p>`;
+      await sleep(1000);
+    }
+    b = parseStatus(await link.command('SERVO:STATUS'));
+    const t = b.touches - a.touches, bl = (b.blips || 0) - (a.blips || 0);
+    data.touch = { touches: t, blips: bl };
+    const lvl = t > 0 ? 'bad' : bl > 10 ? 'warn' : 'ok';
+    return [lvl, `<table><tr><th>Touches</th><td class="${t ? 'poor' : 'good'}">${t}</td></tr>
+      <tr><th>Blips ignored</th><td class="${bl > 10 ? 'meh' : ''}">${bl}</td></tr></table>
+      <p class="note" style="margin-top:6px">${t > 0 ? 'The sensor fired with nobody touching it. Keep its wires away from the servo wires and the antenna, and check its 3.3 V and ground.'
+        : bl > 10 ? 'Short blips of interference on the touch wire. The firmware ignores them, but keep its wire away from the servo wires.'
+        : 'The touch sensor stayed quiet.'}</p>`];
+  },
+};
+
+// Sends a stream of head positions without waiting for replies, so the servos get a signal the whole time.
+async function motion(kind, secs, out) {
+  const seq = kind === 'sweep' ? sweepPath() : [[0, 0]];
+  const gap = kind === 'sweep' ? 100 : 150;
+  const end = Date.now() + secs * 1000;
+  let stop = false;
+  stopMotion = () => { stop = true; };
+  const btn = document.querySelector(`[data-run="${kind}"]`);
+  const label = btn.textContent;
+  btn.textContent = 'Stop';
+  btn.disabled = false;
+  try {
+    while (!stop && Date.now() < end) {
+      for (const [p, t] of seq) {
+        if (stop || Date.now() >= end || !link) break;
+        await link.fire(`SERVO:${p},${t}`);
+        out.innerHTML = `<p>${kind === 'sweep' ? `Sweeping: turn ${p}°, tilt ${t}°` : 'Holding the head straight: try turning a horn'} · <span class="timer">${Math.max(0, Math.ceil((end - Date.now()) / 1000))} s</span></p>`;
+        await sleep(gap);
+      }
+    }
+  } finally {
+    stopMotion = null;
+    btn.textContent = label;
+  }
+  if (!link) return ['bad', '<p class="poor">The connection was lost.</p>'];
+  return [null, `<p>${stop ? 'Stopped.' : 'Done.'} Answer below.</p>`];
+}
+function sweepPath() {
+  const r = (a, b, step) => { const o = []; for (let v = a; step > 0 ? v <= b : v >= b; v += step) o.push(v); return o; };
+  const tl = Math.min(20, (data.auto && data.auto.tlt) || 20), pl = 40;
+  return [...[...r(0, pl, 2), ...r(pl, -pl, -2), ...r(-pl, 0, 2)].map((p) => [p, 0]),
+          ...[...r(0, tl, 2), ...r(tl, -tl, -2), ...r(-tl, 0, 2)].map((t) => [0, t]),
+          ...Array(10).fill([0, 0])];
+}
+
+// ------------------------------------------------------------------ running
+async function run(name) {
+  if (name in { sweep: 1, hold: 1 } && stopMotion) { stopMotion(); return; }
+  if (busy) { toast('Wait for the check that is running.'); return; }
+  if (!link) { toast('Connect your robot first (step 1).'); return; }
+  busy = true;
+  setBusy(true);
+  setStep(name, 'run');
+  try {
+    const [lvl, html] = await CHECKS[name]();
+    ran[name] = true;
+    $('r-' + name).innerHTML = html;
+    stepState(name, lvl);
+    const mov = $('btnMovOn');
+    if (mov) mov.onclick = movementOn;
+  } catch (e) {
+    $('r-' + name).innerHTML = `<p class="poor">${esc(e.message)}</p>`;
+    stepState(name, 'bad');
+  } finally {
+    busy = false;
+    setBusy(false);
+    render();
+  }
+}
+async function runAuto() {
+  for (const n of ['health', 'outputs', 'signal', 'speed']) {
+    if (!link) return;
+    await run(n);
+    if (n === 'health' && data.noReply) return;
+  }
+  $('verdict').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+async function movementOn() {
+  try { await link.command('AUTO:SET:{"mov":1}'); toast('Head movement is on'); await run('outputs'); } catch (e) { toast(e.message); }
+}
+function setBusy(on) {
+  document.querySelectorAll('[data-run], #btnAuto, #btnCenter, #btnRelax').forEach((b) => { b.disabled = on || !link; });
+}
+
+// ------------------------------------------------------------------ step badges
+const STEP_NAMES = { connect: 'Connect', health: 'Health', outputs: 'Outputs', signal: 'Signal', speed: 'Speed',
+  wiring: 'Wiring', axis: 'Axis test', sweep: 'Sweep', hold: 'Holding', touch: 'Touch', type: 'Type' };
+const BADGE_TEXT = { idle: 'Not run', run: 'Running…', ok: 'OK', warn: 'Check', bad: 'Problem', ask: 'Answer below' };
+const stepStatus = {};
+function setStep(name, s, text) {
+  stepStatus[name] = s;
+  const b = document.querySelector(`#s-${name} .badge`);
+  if (b) { b.dataset.s = s; b.textContent = text || BADGE_TEXT[s]; }
+}
+// A step's state is the worse of what was measured and what was answered.
+function stepState(name, measured) {
+  const qs = { wiring: ['supply', 'ground', 'cable', 'signalpins', 'joints', 'cap'], axis: ['pan', 'tilt'], sweep: ['sweep'], hold: ['hold'], type: ['type'] }[name] || [];
+  let lvl = measured || null;
+  let asked = false;
+  for (const q of qs) {
+    if (!visible(q)) continue;
+    const v = answers[q];
+    if (!v) { asked = true; continue; }
+    const a = ADVICE[q][v][0];
+    if (!lvl || rank(a) > rank(lvl)) lvl = a;
+  }
+  if (lvl) setStep(name, lvl);
+  else setStep(name, asked && (ran[name] || name === 'wiring' || name === 'type') ? 'ask' : 'idle');
+  stepMeasured[name] = measured;
+}
+const stepMeasured = {};
+const rank = (l) => ({ ok: 1, warn: 2, bad: 3 })[l] || 0;
+
+// ------------------------------------------------------------------ questions
+function visible(q) {
+  const el = document.querySelector(`.q[data-q="${q}"]`);
+  const cond = el && el.dataset.if;
+  if (!cond) return true;
+  const [k, vals] = cond.split(':');
+  return vals.split(',').includes(answers[k]);
+}
+function answer(q, v) {
+  answers[q] = v;
+  drawQuestions();
+  const step = document.querySelector(`.q[data-q="${q}"]`).closest('section').id.slice(2);
+  stepState(step, stepMeasured[step]);
+  if (q === 'supply') drawDiagram(SUPPLY_SEPARATE.includes(v) ? 'separate' : 'board');
+  render();
+}
+function drawQuestions() {
+  document.querySelectorAll('.q').forEach((el) => {
+    const q = el.dataset.q;
+    el.hidden = !visible(q);
+    el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(answers[q] === b.dataset.v)));
+    const adv = el.querySelector('.advice');
+    const a = answers[q] && ADVICE[q][answers[q]];
+    adv.className = 'advice' + (a ? ' ' + a[0] : '');
+    adv.textContent = a ? a[1] : '';
+  });
+}
+
+// ------------------------------------------------------------------ verdict
+function findings() {
+  const f = [];
+  const add = (level, title, fix) => f.push({ level, title, fix });
+  const a = answers;
+  if (data.noReply) add('bad', 'The robot does not answer commands', 'Upload the newest PommAI firmware, then reconnect.');
+  if (data.oldFirmware) add('bad', 'This firmware has no servo commands', 'Upload the newest firmware from the pomm-ai repository.');
+  if (data.status) {
+    for (const ax of ['pan', 'tilt']) {
+      const s = data.status[ax];
+      if (s && !s.ready) add('bad', `The ${ax} output is off (GPIO ${s.pin})`, 'Something else uses that pin: touch, display or a relay. Change the pin in firmware/src/servo_motion.h or the dashboard settings.');
+    }
+    if (!data.status.movement) add('bad', 'Head movement is switched off', 'Press “Turn head movement on” in step 3, or in the app under React → Head.');
+  }
+  if (data.measure) {
+    for (const ax of ['pan', 'tilt']) {
+      const m = data.measure[ax];
+      if (m.got === 0) add('bad', `No signal leaves the ${ax} pin`, 'Unplug that servo\'s orange wire and measure again. If the signal comes back, the wire or the servo\'s input is shorted to ground.');
+      else if (m.hz !== 50) add('bad', `The ${ax} pin runs at ${m.hz} Hz instead of 50 Hz`, 'Another part of the firmware is changing the PWM timer. Report this to the developer.');
+      else if (Math.abs(m.got - m.want) > 40) add('warn', `The ${ax} pulse is ${Math.abs(m.got - m.want)} µs off`, 'Usually harmless; measure again. If it stays off, something loads the pin.');
+    }
+  }
+  if (data.info && (data.info.reset === 9 || data.info.reset === 14)) add('warn', 'The robot last restarted from a power dip', 'The servos pull the 5 V down when they start. Add a 470 µF capacitor across the servo 5 V and ground, or give them their own 5 V supply with a common ground.');
+  if (data.info && data.info.heap !== undefined && data.info.heap < 15000) add('warn', `Free memory is low (${data.info.heap} bytes)`, 'Restart the robot. If it stays low, report it to the developer.');
+  if (data.speed && data.speed.median > 150) add('warn', `Commands take ${data.speed.median} ms to answer`, 'Move the computer closer to the robot, or use a USB cable.');
+
+  for (const q of ['supply', 'ground', 'cable', 'signalpins', 'joints', 'cap', 'type']) {
+    if (!visible(q) || !a[q]) continue;
+    const [lvl, text] = ADVICE[q][a[q]];
+    if (lvl !== 'ok') add(lvl, QUESTION_TITLES[q][a[q]] || text.split('.')[0], text);
+  }
+
+  const signalOk = data.measure && ['pan', 'tilt'].every((ax) => data.measure[ax].got > 0 && Math.abs(data.measure[ax].got - data.measure[ax].want) <= 40);
+  const dead = a.pan === 'nothing' || a.tilt === 'nothing' || a.sweep === 'nothing' || a.hold === 'free';
+  const weak = a.pan === 'hum' || a.tilt === 'hum' || a.sweep === 'hum';
+  if (dead) add('bad', signalOk ? 'The board sends a correct signal, but the servos do not respond' : 'The servos do not respond', powerHint());
+  else if (weak) add('warn', 'The servos get a signal and power but cannot turn', 'The supply is too weak, or the gears are jammed. Try a 5 V supply of at least 2 A, and check that the horns turn freely by hand with the power off.');
+  if (a.sweep === 'one') add('warn', 'Only one servo moves', ADVICE.sweep.one[1]);
+  if (data.touch && data.touch.touches > 0) add('warn', 'The touch sensor fires by itself', 'That moves the head and changes the screen with nobody touching it. Keep its wires away from the servo wires and the antenna.');
+
+  const moved = (a.pan === 'moved' && a.tilt === 'moved') || a.sweep === 'both' || a.hold === 'resist';
+  if (moved && !dead) add('ok', 'The servos move', 'Power, ground, signal and servos all work.');
+  if (signalOk && !dead && !moved) add('ok', 'The board sends a correct signal on both servo pins', 'Next, check the wiring and watch the axis test.');
+  return f.sort((x, y) => rank(y.level) - rank(x.level));
+}
+const QUESTION_TITLES = {
+  supply: { board3v3: 'The servos are on the 3.3 V pad', usbc: 'A USB-C charger gives no power to a cut cable', powerbank: 'A power bank may switch itself off', battery: 'One lithium cell is too little for the servos' },
+  ground: { no: 'The servo supply\'s ground is not joined to the board', unsure: 'The common ground is not confirmed' },
+  cable: { white: 'A USB data wire is used for power', unsure: 'The USB cable\'s wires are not confirmed' },
+  signalpins: { other: 'The signal wires are not on pads 1 and 2' },
+  joints: { twisted: 'The joints are twisted bare wires' },
+  cap: { no: 'There is no capacitor on the servo supply' },
+  type: { spins: 'Continuous-rotation (360°) servos', unsure: 'The servo type is not confirmed' },
+};
+// The likeliest reason for servos that ignore a good signal, from the wiring answers.
+function powerHint() {
+  const a = answers;
+  if (a.supply === 'usbc') return 'Your USB-C charger is the likeliest cause: it gives no voltage to a cut cable. Use a USB-A charger, a USB-C breakout with 5.1 kΩ resistors, or the board\'s 5V pad.';
+  if (a.supply === 'board3v3') return 'They are on the 3.3 V pad. Move the red wires to 5V.';
+  if (SUPPLY_SEPARATE.includes(a.supply) && a.ground !== 'yes') return 'Join the servo supply\'s ground (−) to the board\'s G pad. Without a common ground the servos cannot read the signal.';
+  if (a.cable === 'white') return 'One of the power wires is a USB data wire. Use red (+5 V) and black (ground).';
+  if (a.supply === 'powerbank') return 'The power bank has probably switched itself off. Try a wall charger.';
+  return 'Check for 5 V between each servo\'s red and brown wires with a meter. Then try one servo alone on the board\'s 5V and G pads with its orange wire on pad 1: if it moves there, the separate supply or its wiring is at fault; if it still does nothing, the servo is faulty.';
+}
+
+function render() {
+  const f = findings();
+  const v = $('verdict');
+  const bad = f.find((x) => x.level === 'bad');
+  const warn = f.find((x) => x.level === 'warn');
+  const anyRun = Object.keys(ran).length > 0 || Object.keys(answers).length > 0;
+  v.className = 'card ' + (bad ? 'bad' : warn ? 'warn' : anyRun && f.length ? 'ok' : '');
+  $('v-head').textContent = bad ? 'Main problem: ' + bad.title
+    : warn ? 'Mostly fine, a few things to check'
+    : anyRun && f.length ? 'Everything checked so far looks good'
+    : link ? 'Run the checks to see a result' : 'Connect your robot to start';
+  $('v-sub').textContent = bad ? 'Fix this first, then run the checks again. Everything found so far:'
+    : anyRun ? 'Everything found so far:' : $('v-sub').textContent;
+  $('v-list').innerHTML = f.map((x) => `<li class="${x.level}"><b><span class="tag ${x.level}">${{ bad: 'Problem', warn: 'Check', ok: 'OK' }[x.level]}</span>${esc(x.title)}</b><span>${esc(x.fix)}</span></li>`).join('');
+  $('strip').innerHTML = Object.entries(STEP_NAMES).map(([k, n], i) =>
+    `<a href="#s-${k}" data-s="${stepStatus[k] || 'idle'}"><i></i>${i + 1}. ${n}</a>`).join('');
+  $('report').textContent = report(f);
+}
+
+function report(f) {
+  const L = [];
+  const now = new Date();
+  L.push('PommAI servo check, ' + now.toLocaleString());
+  L.push('Connection: ' + (link ? link.label : 'none'));
+  if (data.noReply) L.push('Robot: did not answer');
+  if (data.info) { const i = data.info; L.push(`Robot: firmware ${i.ver}, running ${i.up} s, last restart ${RESETS[i.reset] || i.reset}, free memory ${i.heap} bytes`); }
+  if (data.status) {
+    const s = data.status;
+    const ax = (n, a) => a ? `${n} GPIO ${a.pin} ${a.ready ? 'ready' : 'OFF'}` : '';
+    L.push(`Servo outputs: ${ax('pan', s.pan)}, ${ax('tilt', s.tilt)}, movement ${s.movement ? 'on' : 'off'}${s.hold ? ', hold ' + s.hold : ''}${s.moves !== undefined ? `, ${s.moves} moves, ${s.touches} touches, ${s.blips ?? '?'} blips since power on` : ''}`);
+  }
+  if (data.measure) { const m = data.measure; L.push(`Pin signals: pan want ${m.pan.want} got ${m.pan.got} us at ${m.pan.hz} Hz; tilt want ${m.tilt.want} got ${m.tilt.got} us at ${m.tilt.hz} Hz`); }
+  if (data.speed) L.push(`Link speed: typical ${data.speed.median} ms, slowest ${data.speed.worst} ms`);
+  if (data.touch) L.push(`Touch sensor, 15 s untouched: ${data.touch.touches} touches, ${data.touch.blips} blips`);
+  const label = (q) => { const b = document.querySelector(`.q[data-q="${q}"] button[data-v="${answers[q]}"]`); return b ? b.textContent : answers[q]; };
+  const qs = ['supply', 'ground', 'cable', 'signalpins', 'joints', 'cap', 'pan', 'tilt', 'sweep', 'hold', 'type'].filter((q) => answers[q] && visible(q));
+  if (qs.length) {
+    L.push('');
+    L.push('Answers:');
+    qs.forEach((q) => L.push(`- ${document.querySelector(`.q[data-q="${q}"] > p`).textContent} ${label(q)}`));
+  }
+  if (f.length) {
+    L.push('');
+    L.push('Findings:');
+    f.forEach((x) => L.push(`- [${{ bad: 'PROBLEM', warn: 'CHECK', ok: 'OK' }[x.level]}] ${x.title}. ${x.fix}`));
+  }
+  return L.join('\n');
+}
+
+// ------------------------------------------------------------------ wiring diagram
+function drawDiagram(mode) {
+  document.querySelectorAll('[data-diagram]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.diagram === mode)));
+  const sep = mode === 'separate';
+  const pins = [['5V', 45], ['G', 75], ['3.3', 105], ['4', 135, 'OLED SCL'], ['3', 165, 'touch'], ['2', 195, 'tilt'], ['1', 225, 'pan'], ['0', 255]];
+  const servo = (y, name, sub) => `<rect class="box" x="20" y="${y}" width="150" height="56" rx="8"/>
+    <text x="32" y="${y + 24}">${name}</text><text class="muted" x="32" y="${y + 42}">${sub}</text>
+    <circle cx="170" cy="${y + 12}" r="3.5" style="fill:var(--w-brown)"/><circle cx="170" cy="${y + 28}" r="3.5" style="fill:var(--w-red)"/><circle cx="170" cy="${y + 44}" r="3.5" style="fill:var(--w-orange)"/>`;
+  let s = '';
+  // board
+  s += `<rect x="250" y="16" width="130" height="268" rx="10" style="fill:var(--board);stroke:var(--line)"/>
+    <rect x="292" y="4" width="46" height="18" rx="4" fill="#9aa0a6"/><text x="300" y="17" font-size="10" fill="#222">USB-C</text>
+    <text class="boardtext" x="300" y="150" font-size="11">ESP32-C3</text><text class="boardtext" x="300" y="166" font-size="11">Super Mini</text>`;
+  for (const [label, y, note] of pins) {
+    s += `<circle cx="262" cy="${y}" r="6" style="fill:none;stroke:var(--pin);stroke-width:2"/><text class="boardtext" x="274" y="${y + 4}">${label}</text>`;
+    if (note) s += `<text x="392" y="${y + 4}" class="muted">${label} → ${note}</text>`;
+  }
+  s += '<text x="392" y="79" class="muted">G → ground</text>';
+  // servos
+  s += servo(140, 'Tilt servo', 'up and down');
+  s += servo(212, 'Pan servo', 'left and right');
+  // signals
+  s += '<path class="wire orange" d="M170 184 H220 V195 H256"/><path class="wire orange" d="M170 256 H230 V225 H256"/>';
+  if (sep) {
+    s += `<rect class="box" x="20" y="22" width="150" height="66" rx="8"/><text x="32" y="44">Servo 5 V supply</text>
+      <text class="muted" x="32" y="62">USB-A charger, 2 A</text><text x="150" y="48" font-weight="700">+</text><text x="151" y="74" font-weight="700">−</text>
+      <path class="wire red" d="M170 44 H196 V240 H170 M196 168 H170"/>
+      <path class="wire brown" d="M170 68 H186 V224 H170 M186 152 H170 M186 75 H256"/>
+      <rect class="hl" x="200" y="66" width="48" height="18" rx="4"/><text x="24" y="112" font-size="11" style="fill:var(--accent-text)">Join − to G: common ground</text>
+      <circle cx="196" cy="168" r="3.5" style="fill:var(--w-red)"/><circle cx="186" cy="152" r="3.5" style="fill:var(--w-brown)"/><circle cx="186" cy="75" r="3.5" style="fill:var(--w-brown)"/>`;
+  } else {
+    s += `<path class="wire red" d="M256 45 H196 V240 H170 M196 168 H170"/>
+      <path class="wire brown" d="M256 75 H186 V224 H170 M186 152 H170"/>
+      <circle cx="196" cy="168" r="3.5" style="fill:var(--w-red)"/><circle cx="186" cy="152" r="3.5" style="fill:var(--w-brown)"/>`;
+  }
+  $('diagram').innerHTML = s;
+  $('diagram-note').textContent = sep
+    ? 'Separate supply: its + goes only to the servos\' red wires. Its − goes to the servos\' brown wires and also to the board\'s G pad. Never join the supply\'s + to the board\'s 5V.'
+    : 'From the board: red wires to 5V, brown wires to G. The board must be powered by USB. Add a 470 µF capacitor across 5V and G.';
+}
+
+// ------------------------------------------------------------------ connection
+async function connectWith(open) {
+  if (busy) return;
+  setConn('Connecting…', false);
+  let l;
+  try { l = await open(); } catch (e) {
+    if (e.name !== 'NotFoundError') toast(e.message);   // NotFoundError: the chooser was closed
+    setConn(link ? 'Connected by ' + link.label : 'Not connected', !!link);
+    return;
+  }
+  if (link) link.close();
+  link = l;
+  for (const k of Object.keys(data)) delete data[k];
+  for (const k of Object.keys(ran)) delete ran[k];
+  ['health', 'outputs', 'signal', 'speed', 'axis', 'sweep', 'hold', 'touch'].forEach((n) => { $('r-' + n).innerHTML = ''; stepState(n, null); });
+  setConn('Connected by ' + link.label, true);
+  setStep('connect', 'ok', link.label);
+  $('btnClose').hidden = false;
+  setBusy(false);
+  render();
+  runAuto();
+}
+function onLost(l) {
+  if (l !== link) return;
+  link = null;
+  if (stopMotion) stopMotion();
+  setConn('Not connected', false);
+  setStep('connect', 'bad', 'Lost');
+  $('btnClose').hidden = true;
+  setBusy(false);
+  toast('The connection was lost');
+  render();
+}
+function disconnect() {
+  if (!link) return;
+  const l = link;
+  link = null;
+  if (stopMotion) stopMotion();
+  l.close();
+  setConn('Not connected', false);
+  setStep('connect', 'idle', 'Not connected');
+  $('btnClose').hidden = true;
+  setBusy(false);
+  render();
+}
+function setConn(text, on) {
+  $('conn').lastElementChild.textContent = text;
+  $('conn').classList.toggle('on', !!on);
+}
+function setLimits() {
+  if (!data.auto) return;
+  if (data.auto.lim) { $('pan').min = -data.auto.lim; $('pan').max = data.auto.lim; }
+  if (data.auto.tlt !== undefined) { $('tilt').min = -data.auto.tlt; $('tilt').max = data.auto.tlt; $('tilt').disabled = !data.auto.tlt; }
+}
+
+// ------------------------------------------------------------------ manual control: newest position only, no waiting
+let aimBusy = false, aimNext = null;
+async function aim() {
+  const p = +$('pan').value, t = +$('tilt').value;
+  $('panOut').textContent = p + '°';
+  $('tiltOut').textContent = t + '°';
+  if (!link || busy) return;
+  aimNext = `SERVO:${p},${t}`;
+  if (aimBusy) return;
+  aimBusy = true;
+  while (aimNext && link) {
+    const c = aimNext;
+    aimNext = null;
+    try { await link.fire(c); } catch (e) { toast(e.message); break; }
+    await sleep(40);
+  }
+  aimBusy = false;
+}
+
+// ------------------------------------------------------------------ log, toast, helpers
+const logLines = [];
+let logQueued = false;
+function logLine(l) {
+  logLines.push(new Date().toLocaleTimeString() + '  ' + l);
+  if (logLines.length > 400) logLines.splice(0, logLines.length - 400);
+  if (logQueued) return;
+  logQueued = true;
+  requestAnimationFrame(() => {
+    logQueued = false;
+    const pre = $('log');
+    const atEnd = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 8;
+    pre.textContent = logLines.join('\n');
+    if (atEnd) pre.scrollTop = pre.scrollHeight;
+  });
+}
+let toastTimer = 0;
+function toast(text) {
+  const t = $('toast');
+  t.textContent = text;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3500);
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const spellTime = (s) => s < 60 ? s + ' s' : s < 3600 ? Math.floor(s / 60) + ' min ' + (s % 60) + ' s' : Math.floor(s / 3600) + ' h ' + Math.floor((s % 3600) / 60) + ' min';
+
+// ------------------------------------------------------------------ wiring up the page
+$('btnBle').onclick = () => connectWith(BleLink.open);
+$('btnUsb').onclick = () => connectWith(UsbLink.open);
+$('btnDemo').onclick = () => connectWith(async () => new DemoLink());
+$('btnAuto').onclick = runAuto;
+$('btnClose').onclick = disconnect;
+document.querySelectorAll('[data-run]').forEach((b) => { b.onclick = () => run(b.dataset.run); });
+document.querySelectorAll('.q').forEach((el) => el.querySelectorAll('button').forEach((b) => { b.onclick = () => answer(el.dataset.q, b.dataset.v); }));
+document.querySelectorAll('[data-diagram]').forEach((b) => { b.onclick = () => drawDiagram(b.dataset.diagram); });
+$('pan').oninput = $('tilt').oninput = aim;
+$('btnCenter').onclick = () => { $('pan').value = $('tilt').value = 0; aim(); };
+$('btnRelax').onclick = async () => { if (!link) return; try { await link.command('SERVO:RELAX'); toast('Both servos let go'); } catch (e) { toast(e.message); } };
+$('btnCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('report').textContent); toast('Report copied'); }
+  catch (e) { toast('Could not copy: select the text and copy it instead'); }
+};
+$('btnSave').onclick = () => {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([$('report').textContent], { type: 'text/plain' }));
+  a.download = 'pommai-servo-check.txt';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+drawDiagram('separate');
+drawQuestions();
+['wiring', 'type'].forEach((n) => stepState(n, null));
+setBusy(false);
+render();
+</script>
+</body>
+</html>
