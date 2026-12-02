@@ -89,6 +89,12 @@ static String servoCommand(const String &arg) {
     if (!servoMotionReady()) return "ERR:SERVO_OFF";
 
     autoReactionsInteraction();
+    if (arg.equalsIgnoreCase("MEASURE")) {
+        ServoPulses p = servoMeasure();
+        return "OK:SERVO:MEASURE pan want " + String(p.panWant) + " got " + String(p.panGot) +
+               ", tilt want " + String(p.tiltWant) + " got " + String(p.tiltGot) + " us, PWM " +
+               String(p.panHz) + " and " + String(p.tiltHz) + " Hz";
+    }
     if (arg.equalsIgnoreCase("TEST")) {
         servoPlay(SERVO_TEST);
         return "OK:SERVO:TEST";

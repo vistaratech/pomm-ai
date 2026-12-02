@@ -60,6 +60,12 @@ bool servoMotionReady();
 bool servoPanAttached();
 bool servoTiltAttached();
 
+// Turns the head a little and measures the pulses really present on each pin, in
+// microseconds (0 = none). Tells a dead pin or a short from a servo without power.
+// Takes about a second; not for the servo or display task.
+struct ServoPulses { uint32_t panWant, panGot, tiltWant, tiltGot, panHz, tiltHz; };
+ServoPulses servoMeasure();
+
 // Switch head movement on or off. Off returns the head to the centre.
 void servoMotionSetEnabled(bool enabled);
 

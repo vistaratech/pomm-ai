@@ -57,7 +57,7 @@ Default pins, for the ESP32-C3 Super Mini: touch 3, display SCL 4 and SDA 5, pan
 
 Put a 470 µF or larger capacitor across 5V and GND next to the servos, and use a supply that can give at least 2 A. Use positional (180°) servos; a continuous-rotation servo cannot hold an angle.
 
-**If one axis does not move**, send `SERVO:STATUS` and then `SERVO:TEST`, which moves pan alone and then tilt alone. If the status says `ready` but the servo stays still, check its signal wire, 5V and ground, or swap the two servo plugs: if the fault follows the servo, the servo is faulty; if it stays with the axis, it is the wiring or pin.
+**If one axis does not move**, send `SERVO:STATUS` and then `SERVO:TEST`, which moves pan alone and then tilt alone. `SERVO:MEASURE` reads the pulses on the pins themselves: if each `got` is close to its `want`, the board is fine and the fault is in the servo's wiring or power. If the status says `ready` but the servo stays still, check its signal wire, 5V and ground, or swap the two servo plugs: if the fault follows the servo, the servo is faulty; if it stays with the axis, it is the wiring or pin.
 
 ### Head motion and reactions
 
@@ -70,6 +70,7 @@ Send these over Bluetooth or USB serial (115200 baud, newline-terminated):
 | `SERVO:30` | Pan only, keeping the tilt |
 | `SERVO:TEST` | Move pan alone, then tilt alone |
 | `SERVO:STATUS` | Show each servo's pin and whether its output is set up |
+| `SERVO:MEASURE` | Measure the pulses really present on each servo pin |
 | `REACT:happy` | Play a face, head motion and sound together |
 | `REACT:RANDOM` | Pick one that suits the current personality |
 | `REACT:LIST` | List every reaction name (37 of them) |

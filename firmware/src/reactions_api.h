@@ -15,6 +15,7 @@
 //   SERVO:CENTER      face forward and level
 //   SERVO:TEST        move pan alone, then tilt alone
 //   SERVO:STATUS      pins and whether each output is set up
+//   SERVO:MEASURE     pulses really present on each pin
 //   AUTO:GET          settings and status     -> AUTO:{json}
 //   AUTO:SET:{json}   change some settings    -> AUTO:{json}
 //

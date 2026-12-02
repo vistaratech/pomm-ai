@@ -9,6 +9,9 @@
 #include <freertos/queue.h>
 #include <freertos/task.h>
 #include <esp_random.h>
+#include <soc/gpio_periph.h>
+#include <driver/gpio.h>
+#include <esp_timer.h>
 
 // Channels 4 and 5 share LEDC timer 2. tone() takes the lowest free channel, so
 // leaving the choice to ledcAttach() can put a servo on the buzzer's timer,
@@ -291,6 +294,37 @@ void servoLookPan(int pan) {
     if (!servoMotionReady()) return;
     pan = constrain(pan, -SERVO_PAN_LIMIT_DEG, SERVO_PAN_LIMIT_DEG);
     sendCommand({ true, SERVO_CENTER, (int8_t)pan, KEEP_ANGLE });
+}
+
+// Length of one high pulse on a pin, read straight from the pad: digitalRead()
+// answers 0 for a pin that LEDC owns. 0 = no pulse within timeoutUs.
+static uint32_t padPulse(uint8_t pin, uint32_t timeoutUs) {
+    const gpio_num_t g = (gpio_num_t)pin;
+    const int64_t end = esp_timer_get_time() + timeoutUs;
+    while (gpio_get_level(g) == 1) if (esp_timer_get_time() > end) return 0;   // finish the one in progress
+    while (gpio_get_level(g) == 0) if (esp_timer_get_time() > end) return 0;
+    const int64_t start = esp_timer_get_time();
+    while (gpio_get_level(g) == 1) if (esp_timer_get_time() > end) return 0;
+    return (uint32_t)(esp_timer_get_time() - start);
+}
+
+ServoPulses servoMeasure() {
+    ServoPulses p = {};
+    if (!servoMotionReady()) return p;
+    const int pan = 20, tilt = 10;
+    // Listen to the pins as well as driving them
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[SERVO_PAN_PIN]);
+    PIN_INPUT_ENABLE(GPIO_PIN_MUX_REG[SERVO_TILT_PIN]);
+    servoLookAt(pan, tilt);
+    vTaskDelay(pdMS_TO_TICKS(330));   // there, but the pulses have not stopped yet
+    p.panWant  = (uint32_t)(1500 + (SERVO_PAN_REVERSED ? -1 : 1) * (pan + SERVO_PAN_TRIM_DEG) * SERVO_US_PER_DEG);
+    p.panGot   = padPulse(SERVO_PAN_PIN, 45000);
+    p.tiltWant = (uint32_t)(1500 + (SERVO_TILT_REVERSED ? -1 : 1) * (tilt + SERVO_TILT_TRIM_DEG) * SERVO_US_PER_DEG);
+    p.tiltGot  = padPulse(SERVO_TILT_PIN, 45000);
+    p.panHz    = ledcReadFreq(SERVO_PAN_PIN);
+    p.tiltHz   = ledcReadFreq(SERVO_TILT_PIN);
+    servoLookAt(0, 0);
+    return p;
 }
 
 void servoOnFace(const String &faceFile) {
