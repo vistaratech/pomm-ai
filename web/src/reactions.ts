@@ -112,6 +112,7 @@ interface Settings {
   on: number; snd: number; mov: number; trg: number; sty: number; gap: number; lon: number;
   q: number; qs: number; qe: number; qnow: number; srv: number; lim: number;
   tlt?: number;   // tilt limit, 0 = no tilt servo, missing = firmware without tilt
+  fd?: number;    // seconds per face when faces change by themselves, 0 = keep the face
   last?: string; why?: string; ago?: number;
 }
 
@@ -120,7 +121,7 @@ type Robot = 'offline' | 'checking' | 'ready' | 'unsupported';
 let robot: Robot = 'offline';
 let screenOpen = false;
 let settings: Settings = {
-  on: 1, snd: 0, mov: 1, trg: 63, sty: 1, gap: 90, lon: 10, q: 1, qs: 23, qe: 7, qnow: 0, srv: 1, lim: 60, tlt: 25,
+  on: 1, snd: 0, mov: 1, trg: 63, sty: 1, gap: 90, lon: 10, q: 1, qs: 23, qe: 7, qnow: 0, srv: 1, lim: 60, tlt: 25, fd: 0,
 };
 let holdUntil = 0;          // do not overwrite a control that is being changed
 let pollTimer: number | undefined;
@@ -358,6 +359,7 @@ function change(patch: Partial<Settings>): void {
   }, 300);
 }
 
+const FACE_SECONDS = 30;   // how long each face stays when faces change by themselves
 const nearest = (list: number[], v: number): number =>
   list.reduce((best, x, i) => (Math.abs(x - v) < Math.abs(list[best] - v) ? i : best), 0);
 const spell = (sec: number): string =>
@@ -382,6 +384,10 @@ function drawSettings(): void {
   el<HTMLSelectElement>('rx-qs').value = String(settings.qs);
   el<HTMLSelectElement>('rx-qe').value = String(settings.qe);
   el('rx-quiet-hint').textContent = settings.qnow ? 'Quiet right now' : 'No automatic movement or sound';
+  el<HTMLInputElement>('rx-faces').checked = !!settings.fd;
+  el('rx-faces-row').hidden = settings.fd === undefined;   // firmware that cannot change this
+  el('rx-faces-hint').textContent = settings.fd
+    ? `A new face every ${spell(settings.fd)}` : 'Off: it keeps the face you pick';
 
   const tiltLimit = settings.tlt || 0;
   const setRange = (id: string, limit: number): void => {
@@ -510,6 +516,10 @@ export function initReactions(): void {
         setHeadControls(0, 0);
       }
     });
+  });
+
+  el('rx-faces').addEventListener('change', () => {
+    change({ fd: el<HTMLInputElement>('rx-faces').checked ? FACE_SECONDS : 0 });
   });
 
   const number = (id: string): number => Number(el<HTMLInputElement>(id).value);

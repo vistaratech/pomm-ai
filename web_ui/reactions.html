@@ -157,6 +157,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:28px}
     <div class="stack">
       <fieldset class="card" data-live disabled>
         <h2>Automatic reactions</h2>
+        <label class="switch" id="facesRow"><span>Change faces by itself<small id="facesNote"></small></span><input type="checkbox" role="switch" id="faces"></label>
         <label class="switch"><span>React without being touched</span><input type="checkbox" role="switch" data-key="on"></label>
 
         <div class="field">
@@ -406,7 +407,7 @@ class UsbLink extends LineLink {
 // Stands in for the robot so that the page can be explored without one.
 class DemoLink {
   label = 'Demo';
-  s = { on:1, snd:0, mov:1, trg:63, sty:1, gap:90, lon:10, q:1, qs:23, qe:7, qnow:0, srv:1, lim:60, tlt:25 };
+  s = { on:1, snd:0, mov:1, trg:63, sty:1, gap:90, lon:10, q:1, qs:23, qe:7, qnow:0, srv:1, lim:60, tlt:25, fd:0 };
   async command(c) {
     await new Promise(r => setTimeout(r, 60));
     if (c === 'REACT:LIST') return 'REACTIONS:' + Object.keys(INFO).join(',');
@@ -552,6 +553,9 @@ function drawSettings() {
   $('qs').value = settings.qs;
   $('qe').value = settings.qe;
   $('quietNote').textContent = settings.qnow ? 'Quiet right now' : 'No automatic movement or sound';
+  $('faces').checked = !!settings.fd;
+  $('facesRow').hidden = settings.fd === undefined;   // firmware that cannot change this
+  $('facesNote').textContent = settings.fd ? 'A new face every ' + spell(settings.fd).replace(/^1 /, '') : 'Off: it keeps the face you pick';
   const lim = settings.lim || 60, tlim = settings.tlt || 0;
   $('pan').min = -lim; $('pan').max = lim;
   $('tilt').min = -tlim; $('tilt').max = tlim;
@@ -721,6 +725,7 @@ document.querySelectorAll('[data-key]').forEach(i => i.onchange = () => {
   change({ [i.dataset.key]: i.checked ? 1 : 0 });
   if (i.dataset.key === 'mov') faceForward();
 });
+$('faces').onchange = () => change({ fd: $('faces').checked ? 30 : 0 });
 $('gap').oninput = () => change({ gap: GAPS[$('gap').value] });
 $('lonely').onchange = () => change({ lon: +$('lonely').value });
 $('qs').onchange = () => change({ qs: +$('qs').value });

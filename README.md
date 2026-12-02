@@ -13,7 +13,7 @@
 PommAI (பொம்மை) is a compact, autonomous desktop AI companion robot designed to bring personality, companionship, and utility to your workspace.
 
 1. **🤖 52 Fluid Animated Expressions:**
-   - Smoothly cycles through 52 unique emotion animations (happy, thinking, wink, sleepy, excited, curious, dance, etc.).
+   - 52 unique emotion animations (happy, thinking, wink, sleepy, excited, curious, dance, etc.). The face you pick stays; turn on *Change faces by itself* to cycle through them.
    - Optimized high-performance binary frame player (`QGIF`) rendering directly from LittleFS to SPI OLED/TFT display.
    - Operates 100% offline without needing active Wi-Fi or cloud connections.
 
@@ -81,6 +81,7 @@ Send these over Bluetooth or USB serial (115200 baud, newline-terminated):
 | `REACT:LIST` | List every reaction name (37 of them) |
 | `AUTO:GET` | Show the automatic reaction settings and status |
 | `AUTO:SET:{"on":0}` | Change settings; send only the ones to change |
+| `AUTO:SET:{"fd":30}` | Change faces by themselves every 30 seconds; `0`, the default, keeps the face you pick |
 
 Over Wi-Fi, send the same text to `POST /api/reactions?c=<command>`.
 
@@ -98,6 +99,8 @@ The robot also reacts by itself, with no touch:
 | Smart home | When a relay switches |
 
 Quiet hours (11 pm to 7 am by default) stop automatic movement and sound. They need the clock to be set.
+
+With *React without being touched* and *Change faces by itself* both off, the robot does nothing by itself: the face, the head and the screens change only when you use the app or touch it. A reaction you pick shows for 8 seconds and then goes back to the face you chose. Reactions you pick also leave menus and other screens, but not setup, a timer or a game.
 
 ### Reactions control page
 

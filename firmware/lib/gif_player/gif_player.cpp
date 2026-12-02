@@ -37,7 +37,7 @@ static uint8_t       _shufflePos    = 0;   // next index to hand out
 static String        _fileList[QGIF_MAX_FILES];
 static uint8_t       _fileTotal     = 0;
 static uint8_t       _fileIndex     = 0;
-static uint16_t      _faceDurationSec = 30; // default 30s per face
+static uint16_t      _faceDurationSec = 0;  // 0 = keep the face until asked for another
 static unsigned long _gifStartMs    = 0;
 
 // --- Auto-advance ---

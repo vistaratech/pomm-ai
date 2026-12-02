@@ -92,16 +92,33 @@ static const Reaction *findReaction(const char *name) {
 }
 
 // Only interrupt the face or the clock; leave games, timers and menus alone.
-static bool canReact() {
-    DisplayState s = getDisplayState();
-    return s == GIF_PLAYBACK || s == HISTORY_TIME;
+// Automatic reactions show only on the face or the clock. One picked in the app also
+// leaves menus and other screens, as PLAY does, but not setup, a timer or a game.
+static bool canReact(bool manual) {
+    switch (getDisplayState()) {
+        case GIF_PLAYBACK:
+        case HISTORY_TIME:
+            return true;
+        case BOOT_ANIM:
+        case WIFI_SETUP:
+        case CLAIM_PROMPT:
+        case FRIEND_PROMPT:
+        case TIMER_SET:
+        case TIMER_RUNNING:
+        case TREX_RUNNING:
+        case FLAPPY_RUNNING:
+        case CAR_RUNNING:
+            return false;
+        default:
+            return manual;
+    }
 }
 
 ReactionResult reactionRequest(const String &name) {
     const bool random = name.equalsIgnoreCase("random");
     const Reaction *r = random ? nullptr : findReaction(name.c_str());
     if (!r && !random) return REACTION_UNKNOWN;
-    if (!canReact()) return REACTION_BUSY;
+    if (!canReact(true)) return REACTION_BUSY;
 
     NetworkEvent evt = {};
     evt.kind = NetworkEvent::REACTION;
@@ -121,7 +138,7 @@ String reactionNames() {
 
 void reactionApply(const char *name, const char *why, bool manual) {
     const Reaction *r = findReaction(name);
-    if (!r || !canReact()) return;
+    if (!r || !canReact(manual)) return;
 
     if (LittleFS.exists(String("/") + r->face)) {
         if (getFaceDurationSec() == 0) {

@@ -7,6 +7,7 @@
 #include "reactions_page.h"   // generated from web_ui/reactions.html
 #include "servo_motion.h"
 #include "input_task.h"
+#include "settings.h"
 
 #include <ArduinoJson.h>
 
@@ -29,6 +30,7 @@ static String settingsReply() {
     doc["srv"]  = servoMotionReady() ? 1 : 0;
     doc["lim"]  = SERVO_PAN_LIMIT_DEG;
     doc["tlt"]  = servoTiltAttached() ? SERVO_TILT_LIMIT_DEG : 0;   // 0 = no tilt servo
+    doc["fd"]   = getFaceDurationSec();   // seconds per face when faces change by themselves, 0 = never
     if (st.last[0]) {
         doc["last"] = st.last;
         doc["why"]  = st.why;
@@ -66,6 +68,7 @@ static String settingsSet(const String &json) {
     readNumber(doc["qs"],  s.quietStart, 255);
     readNumber(doc["qe"],  s.quietEnd,   255);
     autoReactionsSet(s);
+    if (doc["fd"].is<long>()) setFaceDurationSec((uint16_t)constrain(doc["fd"].as<long>(), 0L, 3600L));
     return settingsReply();
 }
 

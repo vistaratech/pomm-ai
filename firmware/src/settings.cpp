@@ -30,7 +30,7 @@ static uint8_t _pinSCL    = 4;
 
 // Display
 static uint8_t _brightness = 0x80;
-static uint16_t _faceDurationSec = 30; // default 30s per face
+static uint16_t _faceDurationSec = 0;  // seconds per face when faces change by themselves; 0 = keep the face
 
 // Buzzer
 static uint8_t _buzzerVolume = 100;
@@ -160,7 +160,7 @@ void loadSettings() {
     _brightness   = _prefs.getUChar("bright", 0x80);
     _buzzerVolume = _prefs.getUChar("volume", 100);
     _savedVolume  = _buzzerVolume > 0 ? _buzzerVolume : 100;
-    _faceDurationSec = _prefs.getUShort("faceDur", 30);
+    _faceDurationSec = _prefs.getUShort("faceDur", 0);
     uint16_t speed = _prefs.getUShort("speed", 5);
 
     // Device name
