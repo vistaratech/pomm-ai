@@ -8,4 +8,8 @@
 // Priority 3, stack 2048 bytes.
 void inputTask(void *param);
 
+// Touches since power on, for finding a sensor that triggers by itself.
+#include <stdint.h>
+uint32_t touchDownCount();
+
 #endif // INPUT_TASK_H

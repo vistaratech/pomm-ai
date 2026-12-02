@@ -59,6 +59,10 @@ Put a 470 µF or larger capacitor across 5V and GND next to the servos, and use 
 
 **If one axis does not move**, send `SERVO:STATUS` and then `SERVO:TEST`, which moves pan alone and then tilt alone. `SERVO:MEASURE` reads the pulses on the pins themselves: if each `got` is close to its `want`, the board is fine and the fault is in the servo's wiring or power. If the status says `ready` but the servo stays still, check its signal wire, 5V and ground, or swap the two servo plugs: if the fault follows the servo, the servo is faulty; if it stays with the axis, it is the wiring or pin.
 
+**If a servo moves by itself**, send `SERVO:STATUS` twice, a little apart. If `moves` or `touches` goes up, the robot is moving it: `touches` going up by itself means the touch sensor is triggering. If neither goes up, send `SERVO:RELAX`, which stops the signal to both servos. A servo that still moves after that has a wiring, power or ground fault.
+
+Both servos get no signal at rest, about a quarter of a second after each move, so that they do not shake or creep. If the head droops when it rests, set `SERVO_TILT_HOLD` to `true` in `firmware/src/servo_motion.h` to keep holding the tilt; if the tilt then moves by itself, check its 5 V supply, and that it is a positional (180°) servo.
+
 ### Head motion and reactions
 
 Send these over Bluetooth or USB serial (115200 baud, newline-terminated):
@@ -69,7 +73,8 @@ Send these over Bluetooth or USB serial (115200 baud, newline-terminated):
 | `SERVO:30,10` | Turn to pan 30 and tilt 10: pan from -60 to 60, tilt from -25 (down) to 25 (up) |
 | `SERVO:30` | Pan only, keeping the tilt |
 | `SERVO:TEST` | Move pan alone, then tilt alone |
-| `SERVO:STATUS` | Show each servo's pin and whether its output is set up |
+| `SERVO:STATUS` | Show each servo's pin and output, and counts of moves and touches since power on |
+| `SERVO:RELAX` | Stop the signal to both servos, so that both go limp, until the next move |
 | `SERVO:MEASURE` | Measure the pulses really present on each servo pin |
 | `REACT:happy` | Play a face, head motion and sound together |
 | `REACT:RANDOM` | Pick one that suits the current personality |

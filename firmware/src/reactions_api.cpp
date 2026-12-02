@@ -6,6 +6,7 @@
 #include "reactions.h"
 #include "reactions_page.h"   // generated from web_ui/reactions.html
 #include "servo_motion.h"
+#include "input_task.h"
 
 #include <ArduinoJson.h>
 
@@ -81,11 +82,17 @@ static bool parseNumber(String text, long &value) {
 static String servoStatus() {
     return String("OK:SERVO:STATUS pan=GPIO") + SERVO_PAN_PIN + (servoPanAttached() ? ":ready" : ":off") +
            " tilt=GPIO" + SERVO_TILT_PIN + (servoTiltAttached() ? ":ready" : ":off") +
-           " movement=" + (autoReactionsGet().motion ? "on" : "off");
+           " movement=" + (autoReactionsGet().motion ? "on" : "off") +
+           " hold=" + (servoTiltHeld() ? "on" : "off") +
+           " moves=" + servoMoveCount() + " touches=" + touchDownCount();
 }
 
 static String servoCommand(const String &arg) {
     if (arg.equalsIgnoreCase("STATUS")) return servoStatus();
+    if (arg.equalsIgnoreCase("RELAX")) {
+        servoRelaxAll();
+        return "OK:SERVO:RELAX";
+    }
     if (!servoMotionReady()) return "ERR:SERVO_OFF";
 
     autoReactionsInteraction();

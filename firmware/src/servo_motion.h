@@ -20,7 +20,10 @@
 #define SERVO_TILT_LIMIT_DEG   25     // furthest tilt up and down; keeps the head off the base
 #define SERVO_TILT_TRIM_DEG    0      // added to every angle so that 0 is level
 #define SERVO_TILT_REVERSED    false  // true if up and down are swapped
-#define SERVO_TILT_HOLD        true   // keep holding at rest, so that the head does not sag
+// At rest both servos get no signal. A servo that is held can shake or creep (a weak
+// supply, or a continuous-rotation servo), so set this to true only if the head
+// droops when it rests.
+#define SERVO_TILT_HOLD        false
 
 #define SERVO_US_PER_DEG       10.6f  // pulse width per degree (SG90 / MG90S)
 #define SERVO_MAX_DEG_PER_SEC  240    // speed cap for gestures; softens current spikes
@@ -69,6 +72,12 @@ ServoPulses servoMeasure();
 
 // Switch head movement on or off. Off returns the head to the centre.
 void servoMotionSetEnabled(bool enabled);
+
+// Stops the pulses on both servos now, so that both go limp, including the tilt
+// that is otherwise held at rest. The next move turns them on again.
+void servoRelaxAll();
+bool servoTiltHeld();          // the tilt is receiving pulses at rest
+uint32_t servoMoveCount();     // moves started since power on, for finding unwanted ones
 
 // All of these are safe to call from any task and return immediately.
 // A new command smoothly takes over from the one in progress.

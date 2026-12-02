@@ -137,6 +137,9 @@ static Pose          _pos     = { 0, 0 };  // current angles, owned by servoTask
 static volatile bool _enabled = true;
 static bool          _panOn   = false;     // set once, before the task starts
 static bool          _tiltOn  = false;
+static volatile bool     _limp  = false;  // SERVO:RELAX: no holding pulses until the next move
+static volatile bool     _idle  = false;  // servoTask is waiting, with the servos at rest
+static volatile uint32_t _moves = 0;
 
 static void writeServo(uint8_t pin, float deg, int limit, int trim, bool reversed) {
     deg = constrain(deg + trim, (float)-limit, (float)limit);
@@ -158,7 +161,7 @@ static void writePose(const Pose &p) {
 // At rest: stop the pulses so that the servos do not buzz or heat up
 static void relax() {
     if (_panOn) ledcWrite(SERVO_PAN_PIN, 0);
-    if (_tiltOn && !SERVO_TILT_HOLD) ledcWrite(SERVO_TILT_PIN, 0);
+    if (_tiltOn && (!SERVO_TILT_HOLD || _limp)) ledcWrite(SERVO_TILT_PIN, 0);
 }
 
 // Ease both axes there together. Returns true, with the new command in cmd, if
@@ -207,6 +210,8 @@ static bool followTo(Pose target, ServoCommand &cmd) {
 
 // Returns true if a newer command arrived and cmd now holds it.
 static bool runCommand(ServoCommand &cmd) {
+    _moves = _moves + 1;
+    _limp  = false;
     if (cmd.lookAt) {
         Pose target = { cmd.pan == KEEP_ANGLE ? _pos.pan : (float)cmd.pan,
                         cmd.tilt == KEEP_ANGLE ? _pos.tilt : (float)cmd.tilt };
@@ -236,7 +241,9 @@ static void servoTask(void *param) {
         if (!interrupted &&
             xQueueReceive(_queue, &cmd, pdMS_TO_TICKS(SERVO_SETTLE_MS)) != pdTRUE) {
             relax();
+            _idle = true;
             xQueueReceive(_queue, &cmd, portMAX_DELAY);
+            _idle = false;
         }
         interrupted = runCommand(cmd);
     }
@@ -285,6 +292,15 @@ void servoMotionInit() {
 }
 
 bool servoMotionReady()  { return _queue != nullptr && _enabled; }
+bool servoTiltHeld()     { return _tiltOn && SERVO_TILT_HOLD && !_limp; }
+uint32_t servoMoveCount() { return _moves; }
+
+void servoRelaxAll() {
+    _limp = true;          // a move in progress lets go when it ends
+    if (!_idle) return;
+    if (_panOn)  ledcWrite(SERVO_PAN_PIN, 0);
+    if (_tiltOn) ledcWrite(SERVO_TILT_PIN, 0);
+}
 bool servoPanAttached()  { return _panOn; }
 bool servoTiltAttached() { return _tiltOn; }
 

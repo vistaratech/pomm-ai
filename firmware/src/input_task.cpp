@@ -17,6 +17,9 @@ enum TouchState {
 #define DOUBLE_TAP_WINDOW  300
 #define POLL_INTERVAL_MS   10
 
+static volatile uint32_t _touches = 0;
+uint32_t touchDownCount() { return _touches; }
+
 void inputTask(void *param) {
     (void)param;
 
@@ -33,6 +36,8 @@ void inputTask(void *param) {
                 if (pinHigh) {
                     state = TOUCH_TOUCHED;
                     touchDownMs = now;
+                    _touches = _touches + 1;
+                    Serial.printf("[TOUCH] Down (%lu since power on)\n", (unsigned long)_touches);
                     // Immediate touch feedback
                     GestureEvent tdEvt = { TOUCH_DOWN, now };
                     xQueueSend(gestureQueue, &tdEvt, 0);
